@@ -1,0 +1,1 @@
+Detailed installation for all platforms
