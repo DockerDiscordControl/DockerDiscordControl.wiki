@@ -23,7 +23,7 @@ DockerDiscordControl (DDC) is a powerful application that bridges Discord and Do
 
 ### 🎯 Features & Usage
 - **[📅 Task System](Task-System)** - Schedule automated container actions
-- **[🚀 Performance & Architecture](Performance-and-Architecture)** - V3.0 optimizations and monitoring
+- **[🚀 Performance & Architecture](Performance‐and‐Architecture)** - V3.0 optimizations and monitoring
 - **[🛡️ Security](Security)** - Best practices and security considerations
 
 ### 🔧 Support & Development
