@@ -2,13 +2,13 @@
 ## 📚 DDC Documentation
 
 ### Getting Started
-- [🚀 Installation Guide](Installation-Guide)
-- [🤖 Discord Bot Setup](Discord-Bot-Setup)
+- [🚀 Installation Guide](Installation‐Guide)
+- [🤖 Discord Bot Setup](Discord‐Bot‐Setup)
 - [⚙️ Configuration](Configuration)
 
 ### Features  
-- [📅 Task System](Task-System)
-- [🚀 Performance](Performance-and-Architecture)
+- [📅 Task System](Task‐System)
+- [🚀 Performance](Performance‐and‐Architecture)
 
 ### Help & Support
 - [🔧 Troubleshooting](Troubleshooting)
