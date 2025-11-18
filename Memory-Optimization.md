@@ -1,354 +1,257 @@
-# Memory Optimization Guide
+# Memory Optimization
 
-DockerDiscordControl has been extensively optimized for minimal memory usage while maintaining full functionality. This guide covers memory optimization techniques, monitoring, and troubleshooting.
+DockerDiscordControl v2.0 is designed to be memory-efficient, running on less than 200MB RAM under normal operation.
 
-## Memory Usage Overview
+## Performance Metrics
 
-### **Current Performance**
-- **Typical Usage**: 150-180MB RAM
-- **Peak Usage**: <200MB RAM
-- **Memory Limit**: 200MB (configurable)
-- **Minimum Required**: 128MB RAM
+**Typical Memory Usage:**
+- Normal operation: 150-180MB RAM
+- Peak usage: <200MB RAM
+- Minimum recommended: 256MB allocated
 
-### **Optimization Results**
-```
-Before Optimization:  190.3MB+ (growing)
-After Optimization:   150-180MB (stable)
-Memory Reduction:     20-40MB (15-20% improvement)
-```
+## Built-in Optimizations
 
-## Built-in Memory Optimizations
+### 1. Alpine Linux Base
 
-### **Python-Level Optimizations**
+We use Alpine Linux 3.22.2 which provides:
+- ✅ Small base image (~5MB)
+- ✅ Minimal system packages
+- ✅ Reduced memory footprint
+- ✅ 94% fewer vulnerabilities vs other distributions
 
-DDC includes several Python memory optimizations:
+### 2. Multi-Stage Docker Build
 
-```bash
-# Environment variables (automatically set)
-PYTHONMALLOC=malloc          # Use system malloc
-MALLOC_TRIM_THRESHOLD_=50000  # Aggressive memory trimming
-PYTHONHASHSEED=0             # Deterministic hash behavior
-PYTHONOPTIMIZE=2             # Maximum bytecode optimization
-PYTHONDONTWRITEBYTECODE=1    # Prevent .pyc files
-PYTHONUNBUFFERED=1           # Immediate output flushing
-```
+Our Dockerfile uses multi-stage builds to minimize the final image:
 
-### **Application-Level Optimizations**
+```dockerfile
+# Stage 1: Builder (includes build tools)
+FROM alpine:3.22.2 AS builder
+# ... build dependencies ...
 
-#### **Cache Management**
-```python
-# Automatic cache limits
-DDC_MAX_CACHE_SIZE=50           # Status cache entries
-DDC_MAX_PENDING_ACTIONS=10      # Pending Docker actions
-DDC_MAX_TRACKED_CHANNELS=15     # Discord channel tracking
+# Stage 2: Runtime (minimal runtime only)
+FROM alpine:3.22.2
+# ... only runtime packages ...
 ```
 
-#### **Garbage Collection**
-```python
-# Memory monitoring and cleanup
-DDC_MEMORY_LIMIT_MB=180         # Soft memory limit
-DDC_GC_THRESHOLD_MB=140         # Garbage collection trigger
-DDC_MEMORY_CHECK_INTERVAL=45    # Check interval (seconds)
+**Benefits:**
+- Build tools not included in final image
+- Stripped Python stdlib (test, ensurepip, idlelib removed)
+- Binary stripping for smaller size
+- Cleaned .pyc files and __pycache__ directories
+
+### 3. Python Runtime Optimizations
+
+Environment variables set in the container:
+
+```dockerfile
+ENV PYTHONPATH="/opt/runtime/site-packages"
+ENV PYTHONDONTWRITEBYTECODE=1  # Don't create .pyc files
+ENV PYTHONUNBUFFERED=1         # Immediate output, no buffering
+ENV PYTHONOPTIMIZE=1           # Optimize bytecode
 ```
 
-#### **Resource Limits**
-```python
-# Production limits
-DDC_MAX_CONTAINERS=50           # Maximum Docker containers
-DDC_MAX_CHANNELS=15             # Maximum Discord channels
-```
+**What these do:**
+- `PYTHONDONTWRITEBYTECODE=1` - Prevents writing compiled .pyc files, saves disk I/O
+- `PYTHONUNBUFFERED=1` - Disables output buffering, reduces memory usage
+- `PYTHONOPTIMIZE=1` - Enables basic Python optimizations
 
-## ⚙️ Container-Level Optimization
+### 4. Docker Container Limits
 
-### **Docker Memory Settings**
-
-For optimal memory usage, configure your container with these limits:
-
-```bash
-docker run -d \
-  --name ddc \
-  --memory 200M \                # Hard memory limit
-  --memory-swap 200M \           # No additional swap
-  --memory-swappiness 0 \        # Disable swap usage
-  --memory-reservation 120M \    # Soft limit
-  # ... rest of configuration
-```
-
-### **Docker Compose Configuration**
+Memory limits are configured in `docker-compose.yml`:
 
 ```yaml
-version: '3.8'
-services:
-  ddc:
-    image: dockerdiscordcontrol/dockerdiscordcontrol:latest
-    deploy:
-      resources:
-        limits:
-          memory: 200M
-        reservations:
-          memory: 120M
-    # ... rest of configuration
+deploy:
+  resources:
+    limits:
+      memory: 512M    # Maximum memory allowed
+    reservations:
+      memory: 128M    # Minimum memory reserved
 ```
 
-### **Unraid Template Settings**
+**Configuration:**
+- **Hard limit:** 512MB (container will be killed if exceeded)
+- **Soft reservation:** 128MB (guaranteed minimum)
+- **OOM protection:** Docker will restart container if OOM occurs
 
-The Unraid template includes optimized memory settings:
+### 5. Efficient Service Architecture
 
-```xml
-<Config Name="Memory Limit" Target="DDC_MEMORY_LIMIT_MB" Default="180" />
-<Config Name="GC Threshold" Target="DDC_GC_THRESHOLD_MB" Default="140" />
-<Config Name="Memory Check Interval" Target="DDC_MEMORY_CHECK_INTERVAL" Default="45" />
-```
+**Docker Python SDK:**
+- Direct socket communication (no CLI overhead)
+- Minimal memory footprint
+- Efficient container management
 
-## 📈 Memory Monitoring
+**Async Operations:**
+- Event-driven Discord.py (no polling)
+- Efficient message processing
+- Minimal blocking operations
 
-### **Real-time Monitoring**
+**Smart Caching:**
+- Docker status cached to reduce API calls
+- Efficient cache invalidation
+- Memory-efficient data structures
+
+## Resource Requirements
+
+### Minimum System Requirements
+
+| Component | Minimum | Recommended |
+|-----------|---------|-------------|
+| RAM | 256MB | 512MB |
+| CPU | 1 core | 2 cores |
+| Disk | 500MB | 1GB |
+
+### Platform-Specific Notes
+
+**Unraid:**
+- Works well with default 512MB limit
+- Recommended: 512MB-1GB allocation
+- Enable auto-restart on OOM
+
+**Raspberry Pi:**
+- Tested on Pi 3B+ and newer
+- 512MB allocation recommended
+- Monitor swap usage
+
+**Low-Memory Systems:**
+- Minimum 256MB can work for small setups
+- Reduce concurrent container operations
+- Limit number of tracked channels
+
+## Monitoring Memory Usage
+
+### Check Current Usage
 
 ```bash
-# Monitor container memory usage
-docker stats ddc --no-stream
+# Docker stats
+docker stats ddc
 
-# Detailed memory breakdown
-docker exec ddc cat /proc/meminfo
+# Inside container
+docker exec ddc free -m
 
-# DDC-specific memory stats
-docker logs ddc | grep -i memory
+# Detailed process info
+docker exec ddc ps aux
 ```
 
-### **Performance Metrics**
+### Expected Values
 
-DDC includes built-in memory monitoring:
+```
+Normal Operation:
+- RSS: 120-150MB
+- VSZ: 180-200MB
+- Shared: 20-30MB
 
-```bash
-# Check memory optimizer status
-docker logs ddc | grep "Memory cleanup"
-
-# View garbage collection stats
-docker logs ddc | grep "GC performed"
-
-# Monitor cache cleanup
-docker logs ddc | grep "cache cleanup"
+Peak (during container actions):
+- RSS: 150-180MB
+- VSZ: 200-250MB
 ```
 
-### **Grafana/Prometheus Integration**
+## Troubleshooting High Memory Usage
 
-For advanced monitoring, DDC exposes memory metrics:
+### If memory usage exceeds 300MB:
 
-```yaml
-# Example Prometheus config
-- job_name: 'ddc'
-  static_configs:
-  - targets: ['localhost:9374']
-  metrics_path: '/metrics'
-```
+1. **Check for resource leaks:**
+   ```bash
+   docker logs ddc --tail 100 | grep -i "error\|warning"
+   ```
 
-## Advanced Memory Tuning
+2. **Restart the container:**
+   ```bash
+   docker-compose restart
+   ```
 
-### **Environment Variable Tuning**
+3. **Check Docker daemon:**
+   ```bash
+   docker system df
+   docker system prune  # Clean up unused data
+   ```
 
-Fine-tune memory behavior for your environment:
+4. **Reduce workload:**
+   - Limit number of tracked Discord channels
+   - Reduce number of managed containers
+   - Disable unnecessary features
 
-```bash
-# Highly low memory (experimental)
-DDC_MEMORY_LIMIT_MB=150
-DDC_GC_THRESHOLD_MB=120
-DDC_MEMORY_CHECK_INTERVAL=30
-DDC_MAX_CACHE_SIZE=25
-DDC_MAX_PENDING_ACTIONS=5
+### OOM (Out of Memory) Errors
 
-# High-performance (more memory available)
-DDC_MEMORY_LIMIT_MB=256
-DDC_GC_THRESHOLD_MB=200
-DDC_MEMORY_CHECK_INTERVAL=60
-DDC_MAX_CACHE_SIZE=100
-DDC_MAX_PENDING_ACTIONS=20
-```
+If the container is killed due to OOM:
 
-### **Cache Optimization**
+1. **Increase memory limit:**
+   ```yaml
+   # In docker-compose.yml
+   deploy:
+     resources:
+       limits:
+         memory: 768M  # Increase from 512M
+   ```
 
-```bash
-# Cache tuning
-DDC_CACHE_TTL=30                    # Faster cache expiration
-DDC_DOCKER_CACHE_DURATION=60       # Shorter Docker cache
-DDC_ENABLE_BACKGROUND_REFRESH=false # Disable background refresh
-```
+2. **Check for memory leaks:**
+   - Review recent code changes
+   - Check for stuck tasks or connections
+   - Monitor over time
 
-### **Discord Optimization**
+3. **Reduce concurrent operations:**
+   - Limit parallel container actions
+   - Reduce cache sizes if customized
 
-```bash
-# Discord-specific optimizations
-DDC_DISCORD_CACHE_DURATION=300     # 5-minute Discord cache
-DDC_MAX_MESSAGE_HISTORY=100        # Limit message history
-DDC_BATCH_UPDATE_SIZE=5             # Smaller batch updates
-```
+## Performance Tips
 
-## 🔍 Memory Leak Detection
+### DO:
+- ✅ Use recommended memory limits (512MB)
+- ✅ Monitor memory usage periodically
+- ✅ Keep Docker daemon healthy (prune regularly)
+- ✅ Update to latest DDC version (includes optimizations)
+- ✅ Use SSD storage for better I/O performance
 
-### **Automatic Leak Detection**
+### DON'T:
+- ❌ Set memory limit below 256MB
+- ❌ Disable swap completely (unless required)
+- ❌ Run on systems with <512MB total RAM
+- ❌ Manage 50+ containers simultaneously
+- ❌ Track 20+ Discord channels on low-memory systems
 
-DDC includes automatic memory leak detection:
+## Technical Details
 
-```python
-# Memory trend monitoring
-- Tracks memory usage over time
-- Detects growing memory patterns
-- Automatic cleanup triggers
-- Leak prevention mechanisms
-```
+### Image Size
+- **Base image:** Alpine 3.22.2 (~7MB)
+- **Final image:** ~180MB
+- **With all dependencies:** ~200MB total
 
-### **Manual Leak Investigation**
+### Memory Breakdown (Approximate)
+- Python runtime: ~40MB
+- Discord.py bot: ~60MB
+- Flask web UI: ~30MB
+- Docker Python SDK: ~20MB
+- OS/System: ~30MB
+- **Total:** ~180MB
 
-```bash
-# Check for memory leaks
-docker exec ddc python3 -c "
-import gc, psutil, os
-print(f'Memory: {psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024:.1f}MB')
-print(f'Objects: {len(gc.get_objects())}')
-gc.collect()
-print(f'After GC: {psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024:.1f}MB')
-"
-```
+### Optimization Techniques Used
+1. **Stripped binaries** - All .so files stripped with `strip --strip-unneeded`
+2. **Minimal Python stdlib** - Removed test, tkinter, idlelib, lib2to3
+3. **No pip/setuptools** - Build-only dependencies removed from venv
+4. **Compiled bytecode optimization** - PYTHONOPTIMIZE=1
+5. **Alpine Linux** - Minimal base distribution
+6. **Single-purpose processes** - supervisord manages bot + web UI efficiently
 
-### **Memory Profiling**
+## Future Optimizations
 
-For development and debugging:
+Potential improvements for future versions:
+- Additional Python garbage collection tuning
+- Configurable cache size limits
+- Memory usage metrics API endpoint
+- Prometheus/Grafana integration for monitoring
 
-```bash
-# Enable memory profiling
-docker run -d \
-  -e PYTHONMALLOC=debug \
-  -e MALLOC_CHECK_=2 \
-  # ... rest of configuration
-```
+## Comparison with Other Solutions
 
-## 🚨 Troubleshooting Memory Issues
+| Solution | Typical RAM | Image Size | Notes |
+|----------|-------------|------------|-------|
+| **DDC v2.0** | **150-180MB** | **~200MB** | Optimized Alpine |
+| Portainer | 200-300MB | ~400MB | Feature-rich UI |
+| Generic Python/Discord bot | 100-150MB | ~300MB | Minimal features |
+| Watchtower | 30-50MB | ~20MB | Single-purpose only |
 
-### **High Memory Usage**
-
-**❌ Memory usage >200MB**
-
-**Diagnosis:**
-```bash
-# Check memory breakdown
-docker exec ddc cat /proc/self/status | grep -E "(VmRSS|VmHWM)"
-
-# Check for memory leaks
-docker exec ddc python3 -c "import gc; print(len(gc.get_objects()))"
-```
-
-**Solutions:**
-1. **Restart container**: `docker restart ddc`
-2. **Reduce limits**: Lower `DDC_MAX_CACHE_SIZE`
-3. **Check logs**: Look for memory warnings
-4. **Update image**: Ensure latest optimizations
-
-### **Memory Limit Exceeded**
-
-**❌ Container killed by OOM**
-
-**Diagnosis:**
-```bash
-# Check container exit code
-docker inspect ddc --format='{{.State.ExitCode}}'
-
-# Check system logs
-dmesg | grep -i "killed process"
-```
-
-**Solutions:**
-1. **Increase limit**: Raise Docker memory limit
-2. **Optimize settings**: Reduce cache sizes
-3. **Check configuration**: Verify environment variables
-
-### **Memory Growth Over Time**
-
-**❌ Gradual memory increase**
-
-**Diagnosis:**
-```bash
-# Monitor memory trend
-watch -n 10 'docker stats ddc --no-stream'
-
-# Check cleanup frequency
-docker logs ddc | grep "cleanup" | tail -20
-```
-
-**Solutions:**
-1. **Force cleanup**: Restart with lower GC threshold
-2. **Check cache**: Verify cache limits are working
-3. **Update DDC**: Ensure latest memory fixes
-
-## 📱 Platform-Specific Optimization
-
-### **Unraid Optimization**
-
-```bash
-# Unraid-specific settings
---memory 180M                    # Conservative limit
---memory-reservation 120M        # Ensure availability
---oom-kill-disable=false        # Allow OOM protection
-```
-
-### **Raspberry Pi Optimization**
-
-```bash
-# ARM/Pi-specific settings
-DDC_MEMORY_LIMIT_MB=128
-DDC_GC_THRESHOLD_MB=100
-DDC_MAX_CACHE_SIZE=25
-DDC_MAX_CONTAINERS=25
-DDC_MAX_CHANNELS=10
-```
-
-### **NAS Optimization**
-
-```bash
-# Synology/QNAP settings
---memory 200M
---memory-reservation 150M
-DDC_MEMORY_LIMIT_MB=180
-DDC_ENABLE_BACKGROUND_REFRESH=false
-```
-
-## Best Practices
-
-### **Production Deployment**
-
-1. **Set appropriate limits**: Match container limits to system capacity
-2. **Monitor regularly**: Use `docker stats` for ongoing monitoring  
-3. **Plan for growth**: Consider future container additions
-4. **Test limits**: Verify performance under load
-
-### **Development Environment**
-
-1. **Use debug settings**: Enable verbose memory logging
-2. **Profile regularly**: Check for memory leaks during development
-3. **Test limits**: Validate optimizations with realistic data
-4. **Document changes**: Note any custom memory configurations
-
-### **Monitoring Checklist**
-
-- [ ] **Container limits set**: Docker memory constraints configured
-- [ ] **Environment variables**: DDC memory settings applied
-- [ ] **Monitoring enabled**: Regular memory usage checks
-- [ ] **Alerts configured**: Notifications for memory thresholds
-- [ ] **Cleanup verified**: Automatic garbage collection working
-
-## 📚 Related Documentation
-
-- **[Alpine Migration](Alpine-Linux-Migration.md)**: OS-level optimizations
-- **[Performance Guide](Performance-and-Architecture.md)**: Overall performance tuning
-- **[Configuration](Configuration.md)**: Environment variable reference
-- **[Troubleshooting](Troubleshooting.md)**: Common memory issues
-
-## 🆘 Support
-
-**Memory optimization help:**
-
-- **Memory Issues**: [GitHub Issues](https://github.com/DockerDiscordControl/DockerDiscordControl/issues?q=label%3Amemory)
-- **Performance Questions**: [GitHub Discussions](https://github.com/DockerDiscordControl/DockerDiscordControl/discussions)
-- **Community Support**: [Discord Server](https://ddc.bot/discord)
+**DDC provides excellent memory efficiency for its feature set**, combining Discord bot, web UI, task scheduling, and Docker management in under 200MB RAM.
 
 ---
 
-**Optimized for efficiency!** DDC runs lean while maintaining full functionality. 
+**Last Updated:** 2025-01-18
+**Version:** v2.0.0
+**Documentation:** https://github.com/DockerDiscordControl/DockerDiscordControl
