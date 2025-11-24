@@ -46,9 +46,9 @@ Create a sidebar by adding a page called `_Sidebar` with this content:
 - [Performance](Performance-and-Architecture)
 
 ### Help & Support
-- [Troubleshooting](Troubleshooting)
-- [🔒 Security](Security)
-- [👩‍💻 Development](Development)
+- [Troubleshooting](Troubleshooting) - Common issues, error messages, debug mode, emergency recovery
+- [Security](Security) - Authentication, rate limiting, Docker socket security, audit logging
+- [Development](Development) - Contributing and development setup
 
 ### Links
 - [📖 Main Repository](https://github.com/DockerDiscordControl/DockerDiscordControl)
@@ -57,11 +57,12 @@ Create a sidebar by adding a page called `_Sidebar` with this content:
 
 ## Benefits of This Structure
 
-✅ **Cleaner Repository**: Main README is now only 96 lines (vs 568 lines)
-✅ **Better Organization**: Each topic has its own dedicated page
-✅ **Easier Maintenance**: Update documentation without cluttering repository
-✅ **Better Navigation**: Wiki provides better search and linking
-✅ **Professional Appearance**: More polished documentation structure
+**Cleaner Repository**: Main README is now only 96 lines (vs 568 lines)
+**Better Organization**: Each topic has its own dedicated page
+**Easier Maintenance**: Update documentation without cluttering repository
+**Better Navigation**: Wiki provides better search and linking
+**Professional Appearance**: More polished documentation structure
+**Comprehensive Help**: Enhanced troubleshooting and security documentation with real examples
 
 ## Quick Start for Wiki Setup
 

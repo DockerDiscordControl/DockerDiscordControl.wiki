@@ -183,6 +183,7 @@ Open an interactive panel with delete buttons for all active tasks.
 Due to Discord's 25-option autocomplete limit, day selection shows a strategic subset:
 - **Shown**: 1-5, 7, 9, 10, 12-15, 17, 18, 20-22, 24-28, 30, 31
 - **Manual Entry**: You can type any valid day number (1-31)
+- **Month Days**: Tasks scheduled for day 31 will skip months with fewer days
 
 ### Time Format
 
@@ -192,8 +193,13 @@ Due to Discord's 25-option autocomplete limit, day selection shows a strategic s
 
 **Examples:**
 - `02:30` - 2:30 AM
-- `14:15` - 2:15 PM  
+- `14:15` - 2:15 PM
 - `23:59:30` - 11:59:30 PM
+
+**Timezone Handling:**
+- All tasks execute in the server's configured timezone
+- Timezone can be set in Web UI Language & Timezone settings
+- Default timezone: UTC if not configured
 
 ### Container Permissions
 
@@ -201,6 +207,15 @@ Tasks respect container permissions:
 - Only actions allowed in container configuration will work
 - Verify container has required permissions (start/stop/restart)
 - Check channel permissions for task commands
+
+### Performance Settings
+
+Task execution is optimized to prevent system overload:
+- **Check Interval**: Default 120 seconds (configurable via `DDC_SCHEDULER_CHECK_INTERVAL`)
+- **Max Concurrent Tasks**: Default 3 simultaneous executions (configurable via `DDC_MAX_CONCURRENT_TASKS`)
+- **Batch Processing**: Tasks processed in batches of 5 (configurable via `DDC_TASK_BATCH_SIZE`)
+
+These settings can be adjusted in the Web UI Advanced Settings section.
 
 ## Web UI Task Management
 
@@ -303,6 +318,37 @@ Tasks respect container permissions:
 /task_weekly dev-env stop Friday 18:00
 ```
 
+## Technical Implementation
+
+### Task Storage
+
+Tasks are stored in JSON format with the following structure:
+- **task_id**: Unique identifier for each task
+- **container_name**: Target container for the action
+- **action**: Container action (start, stop, restart)
+- **cycle**: Task type (once, daily, weekly, monthly, yearly)
+- **schedule_details**: Timing configuration (time, date, weekday, etc.)
+- **status**: Current state (pending, running, completed, failed)
+- **created_at**: Task creation timestamp
+- **next_run**: Calculated next execution time
+
+### Scheduler Service
+
+The scheduler runs as a background thread with these characteristics:
+- **Daemon Thread**: Automatically terminates with main process
+- **Check Loop**: Periodically scans for due tasks
+- **Concurrent Limiting**: Prevents system overload by limiting simultaneous executions
+- **Error Recovery**: Failed tasks are logged but don't crash the scheduler
+
+### Task Execution Flow
+
+1. Scheduler checks for tasks due within current time window
+2. Tasks are sorted by priority and next execution time
+3. Available task slots checked against concurrent limit
+4. Tasks executed via Docker API with timeout protection
+5. Results logged and task state updated
+6. Next execution time calculated for recurring tasks
+
 ## Troubleshooting Tasks
 
 ### Task Not Executing
@@ -310,40 +356,52 @@ Tasks respect container permissions:
 **Common Causes:**
 1. **Container Permissions**: Action not allowed in container config
 2. **Channel Permissions**: No task permission in current channel
-3. **Container Status**: Container in wrong state for action
+3. **Container Status**: Container in wrong state for action (e.g., trying to stop already-stopped container)
 4. **Timing Issues**: System clock or timezone problems
+5. **Concurrent Limit**: Max concurrent tasks already running
 
 **Solutions:**
-1. **Check Permissions**: Verify container and channel permissions
-2. **Review Logs**: Enable scheduler debug mode
-3. **Test Manually**: Try action manually first
-4. **Check Timing**: Verify system timezone settings
+1. **Check Permissions**: Verify container and channel permissions in config
+2. **Review Logs**: Enable scheduler debug mode in Web UI
+3. **Test Manually**: Try action manually first with Discord commands
+4. **Check Timing**: Verify system timezone matches Web UI timezone setting
+5. **Check Load**: View scheduler stats to see if concurrent limit is reached
 
 ### Task Debugging
 
 **Enable Debug Mode:**
-1. Access Web UI
-2. Enable "Scheduler Debug Mode"
-3. Save configuration
-4. Monitor logs for detailed task information
+1. Access Web UI at `http://your-server:9374`
+2. Navigate to Advanced Settings
+3. Find "Scheduler Debug Mode" option
+4. Enable and save configuration
+5. Monitor container logs for detailed task information
 
 **Debug Information Includes:**
-- Task loading and validation
-- Execution attempts and results
+- Task loading and validation messages
+- Execution attempts with timestamps
 - Error details and stack traces
-- Performance metrics
+- Performance metrics (execution time, queue depth)
+- Concurrent task tracking
 
 ### Task Status Issues
 
 **Inactive Tasks:**
-- Tasks may become inactive if container is removed
-- Tasks with past dates become expired
-- Check task list for status indicators
+- Tasks become inactive if target container is removed from configuration
+- Tasks with past dates (one-time) become expired after execution
+- Check task list for status indicators and inactive/expired flags
+- Inactive tasks are retained for audit purposes but won't execute
 
 **Missing Tasks:**
-- Verify task was created successfully
-- Check task info with `/task_info all`
-- Review action logs for creation/deletion events
+- Verify task was created successfully (check for confirmation message)
+- Use `/task_info all` to see all active tasks
+- Review action logs in Web UI for creation/deletion events
+- Check task JSON file directly: `config/tasks/scheduled_tasks.json`
+
+**Tasks Skipping Executions:**
+- If scheduler was offline during scheduled time, one-time tasks may be missed
+- Recurring tasks will execute at next scheduled time
+- Check scheduler uptime in Web UI diagnostics
+- Consider reducing `CHECK_INTERVAL` for more precise scheduling
 
 ## Best Practices
 

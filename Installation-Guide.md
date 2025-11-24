@@ -35,39 +35,58 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
 3. **Create Environment File**
    Create `.env` file with secure configuration:
    ```bash
-   # Generate secure secret key
+   # Generate secure secret key (REQUIRED)
    echo "FLASK_SECRET_KEY=$(openssl rand -hex 32)" > .env
-   
-   # Optional: Add custom admin password
+
+   # Optional: Add Discord bot token (can also configure via Web UI)
+   echo "DISCORD_BOT_TOKEN=your_bot_token_here" >> .env
+
+   # Optional: Set custom admin password (default: admin/setup for first login)
    echo "DDC_ADMIN_PASSWORD=your_secure_password" >> .env
    ```
 
 4. **Review Docker Compose Configuration**
    The default `docker-compose.yml` includes:
    ```yaml
-   version: '3.8'
    services:
      ddc:
-       build: .
        container_name: ddc
+       image: dockerdiscordcontrol
+       build: .
+       restart: unless-stopped
        ports:
          - "9374:9374"
        volumes:
-         - /var/run/docker.sock:/var/run/docker.sock
-         - ./config:/app/config
-         - ./logs:/app/logs
+         - /var/run/docker.sock:/var/run/docker.sock:ro
+         - ./config:/app/config:cached
+         - ./logs:/app/logs:cached
        environment:
          - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
-         - DDC_ADMIN_PASSWORD=${DDC_ADMIN_PASSWORD:-admin}
+         - ENV_FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+         - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
+         - ENV_DOCKER_SOCKET=unix:///var/run/docker.sock
+         - DOCKER_SOCKET=unix:///var/run/docker.sock
+         - DOCKER_HOST=unix:///var/run/docker.sock
+       logging:
+         driver: json-file
+         options:
+           max-size: "10m"
+           max-file: "3"
        deploy:
          resources:
            limits:
              cpus: '2.0'
              memory: 512M
            reservations:
+             cpus: '0.25'
              memory: 128M
-       restart: unless-stopped
    ```
+
+   Key points:
+   - Docker socket is mounted **read-only** (`:ro`) for security
+   - Config volumes use `:cached` for better performance
+   - Multiple environment variables ensure compatibility
+   - Logging is configured to prevent disk space issues
 
 5. **Build and Start Container**
    ```bash
@@ -150,7 +169,7 @@ docker run -d \
 
    **Basic Settings:**
    - **Name**: `DockerDiscordControl` (or your preferred name)
-   - **Repository**: `ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest`
+   - **Repository**: `dockerdiscordcontrol/dockerdiscordcontrol:latest`
    - **Network Type**: `bridge`
 
    **Port Configuration:**
@@ -206,7 +225,7 @@ docker run -d \
      -v '/mnt/user/appdata/dockerdiscordcontrol/logs':'/app/logs':'rw' \
      -v '/var/run/docker.sock':'/var/run/docker.sock':'rw' \
      --restart unless-stopped \
-     'ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest'
+     'dockerdiscordcontrol/dockerdiscordcontrol:latest'
    ```
 
 ## Method 4: Synology NAS
@@ -249,34 +268,71 @@ docker run -d \
 
 ## Environment Variables
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `FLASK_SECRET_KEY` | Yes | None | 32-byte hex key for session security |
-| `DDC_ADMIN_PASSWORD` | No | `admin` | Initial web UI password |
-| `DOCKER_HOST` | No | `unix:///var/run/docker.sock` | Docker socket path |
-| `DDC_DOCKER_CACHE_DURATION` | No | `75` | Cache TTL in seconds |
-| `DDC_BACKGROUND_REFRESH_INTERVAL` | No | `30` | Background refresh interval |
-| `DDC_TOGGLE_CACHE_DURATION` | No | `150` | Toggle operation cache TTL |
-| `DDC_BATCH_SIZE` | No | `3` | Docker operation batch size |
+### Required Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `FLASK_SECRET_KEY` | None | **REQUIRED** - 64-character hex key for session security. Generate with `openssl rand -hex 32` |
+| `ENV_FLASK_SECRET_KEY` | Same as `FLASK_SECRET_KEY` | Internal reference to Flask secret key (set automatically) |
+
+### Optional Configuration Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DISCORD_BOT_TOKEN` | None | Discord bot token (can also configure via Web UI) |
+| `DDC_ADMIN_PASSWORD` | None | Initial web UI password. If not set, use `admin/setup` for first login |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker socket URL |
+| `ENV_DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Docker socket path |
+| `DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Alternative Docker socket path |
+| `TZ` | `Europe/Berlin` | Container timezone for scheduling |
+
+### Gunicorn Web Server Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GUNICORN_WORKERS` | `1` | Number of worker processes (optimized for low RAM) |
+| `GUNICORN_TIMEOUT` | `45` | Request timeout in seconds |
+| `GUNICORN_MAX_REQUESTS` | `300` | Requests before worker recycle (prevents memory leaks) |
+| `GUNICORN_MAX_REQUESTS_JITTER` | `30` | Random jitter for worker recycling |
+| `GUNICORN_LOG_LEVEL` | `info` | Logging level (`debug`, `info`, `warning`, `error`) |
+
+### Advanced Bot Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_TOKEN_RETRY_INTERVAL` | `60` | Seconds to wait before retrying bot token validation |
+| `DDC_TOKEN_MAX_RETRIES` | `0` | Maximum retries for token validation (0 = infinite) |
+| `DDC_LIVE_LOGS_ENABLED` | `true` | Enable live log streaming feature |
+| `DDC_LIVE_LOGS_TAIL_LINES` | `50` | Number of initial log lines to fetch |
+| `DDC_LIVE_LOGS_TIMEOUT` | `120` | Live logs session timeout in seconds |
+| `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | Log refresh interval in seconds |
+| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of log refreshes |
+| `DDC_LIVE_LOGS_AUTO_START` | `false` | Auto-start live logs on container status view |
 
 ## Post-Installation Setup
 
 1. **Access Web UI**
    - Open browser to `http://your-server-ip:9374`
-   - Login with username `admin` and password `admin` (default)
+   - **First-time login credentials:**
+     - Username: `admin`
+     - Password: `setup`
+   - Alternatively, visit `http://your-server-ip:9374/setup` for guided setup
 
-2. **Initial Configuration**
-   - Change default password (if using default)
-   - Enter Discord bot token
-   - Enter Discord guild ID
+2. **Initial Configuration** (via Web UI)
+   - **IMPORTANT:** Change the default password immediately
+   - Enter your Discord bot token (from [Discord Bot Setup](Discord-Bot-Setup.md))
+   - Enter your Discord Guild ID (server ID)
+   - Configure language and timezone
    - Select containers to manage
-   - Configure permissions
+   - Set up channel permissions
 
 3. **Test Installation**
-   - Save configuration
-   - Restart container: `docker compose restart`
-   - Test Discord bot functionality
-   - Verify container controls work
+   - Save configuration in the Web UI
+   - The bot will automatically connect to Discord
+   - Test Discord bot functionality by typing `/serverstatus` in your Discord server
+   - Verify container controls work using Discord buttons
+
+**Security Note:** If you set `DDC_ADMIN_PASSWORD` environment variable, that password will be used instead of the default `setup` password.
 
 ## Upgrading
 
@@ -292,7 +348,7 @@ docker compose up --build -d
 ### Standard Docker
 ```bash
 # Pull latest image
-docker pull ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest
+docker pull dockerdiscordcontrol/dockerdiscordcontrol:latest
 
 # Stop and remove old container
 docker stop ddc && docker rm ddc
@@ -335,6 +391,7 @@ docker stop ddc && docker rm ddc
 
 ## Next Steps
 
-- [⚙️ Configuration Guide](Configuration) - Configure DDC settings
-- [Troubleshooting](Troubleshooting) - Solve common problems  
-- [🔒 Security Guide](Security) - Secure your installation 
+- [Discord Bot Setup](Discord-Bot-Setup.md) - Create and configure your Discord bot
+- [Configuration Guide](Configuration.md) - Detailed configuration options
+- [Security Guide](Security.md) - Secure your installation
+- [Troubleshooting](Troubleshooting.md) - Solve common problems 

@@ -12,13 +12,21 @@
     *   **Visual Progression**: Watch the Mech grow from a scrappy Level 1 robot to a divine Level 11 entity.
 *   **Security First**: Role-based access control, spam protection, and secure authentication.
 
-## Documentation Sections
+## Getting Started
 
-### [Architecture](Architecture.md)
-Understand the technical design, service-oriented architecture, and data flow of DDC.
+### [Installation Guide](Installation-Guide.md)
+Step-by-step installation instructions for Docker Compose, Unraid, Synology, and other platforms.
+
+### [Discord Bot Setup](Discord-Bot-Setup.md)
+Complete guide to creating your Discord bot, setting up permissions, and obtaining required credentials.
 
 ### [Configuration](Configuration.md)
 Comprehensive guide to environment variables, configuration files, and default values.
+
+## Advanced Documentation
+
+### [Architecture](Architecture.md)
+Understand the technical design, service-oriented architecture, and data flow of DDC.
 
 ### [Web UI Settings](WebUI_Settings.md)
 Detailed explanation of all settings available in the Web Dashboard, including Spam Protection and Advanced Settings.

@@ -9,17 +9,25 @@ This guide helps you diagnose and resolve common issues with DockerDiscordContro
 **Symptoms:**
 - Changes made in the Web UI are not saved
 - Container permissions always show as empty `[]`
-- Error messages about file permissions
+- Error messages about file permissions or "cannot write"
 - Configuration reverts after browser refresh
+- "Service error saving configuration files" messages
 
-**Cause:** 
-File permission issues preventing the application from writing to configuration files.
+**Cause:**
+File permission issues preventing the application from writing to configuration files. This is common on NAS systems (Unraid, Synology) where Docker container user IDs don't match host permissions.
 
 **Solutions:**
 
 **Method 1: Automatic Fix (Recommended)**
 ```bash
+# Run the built-in permission fix script
 docker exec ddc /app/scripts/fix_permissions.sh
+
+# This script will:
+# - Create missing directories (config/info, config/tasks, config/containers)
+# - Set ownership to container user (99:100 on Unraid)
+# - Set permissions: 755 for directories, 666 for JSON files
+# - Show verification output
 ```
 
 **Method 2: Manual Fix on Host**
@@ -28,23 +36,54 @@ docker exec ddc /app/scripts/fix_permissions.sh
 cd /mnt/user/appdata/dockerdiscordcontrol/config  # Unraid
 cd /path/to/dockerdiscordcontrol/config          # Other systems
 
-# Fix permissions
-chmod 644 *.json
-chown nobody:users *.json  # Unraid specific
+# Fix permissions recursively
+chmod -R 755 .
+find . -name "*.json" -exec chmod 666 {} \;
+
+# Fix ownership (Unraid specific)
+chown -R nobody:users .
+
+# Fix ownership (generic - use your container's UID:GID)
+chown -R 99:100 .  # Common Docker user ID
 ```
 
 **Method 3: Fix from Container**
 ```bash
-docker exec ddc chmod 644 /app/config/*.json
+# Fix JSON files only
+docker exec ddc chmod -R 666 /app/config/*.json
+
+# Fix directories
+docker exec ddc chmod -R 755 /app/config
 ```
 
 **Verification:**
 ```bash
 # Check if permissions are correct
-ls -la /path/to/config/*.json
+docker exec ddc ls -la /app/config/
 
 # Should show something like:
-# -rw-r--r-- 1 nobody users  324 Jun  4 19:46 bot_config.json
+# drwxr-xr-x  5 nobody users  4096 Nov 24 19:46 .
+# -rw-rw-rw-  1 nobody users   324 Nov 24 19:46 config.json
+# drwxr-xr-x  2 nobody users  4096 Nov 24 19:46 containers
+# drwxr-xr-x  2 nobody users  4096 Nov 24 19:46 tasks
+
+# Test write access
+docker exec ddc touch /app/config/test.txt && docker exec ddc rm /app/config/test.txt && echo "Write access OK"
+```
+
+**Advanced Troubleshooting:**
+```bash
+# Check container user ID
+docker exec ddc id
+
+# Check actual file ownership on host
+ls -n /path/to/config/  # Shows numeric UID/GID
+
+# If UIDs don't match, adjust container PUID/PGID environment variables
+# Add to docker-compose.yml or run command:
+environment:
+  - PUID=1000  # Your host user ID
+  - PGID=1000  # Your host group ID
 ```
 
 ### 2. Discord Bot Not Responding
@@ -81,10 +120,10 @@ docker logs ddc | grep -i "ready\|logged in"
 ```
 
 **Common Error Messages:**
-- `Incorrect token`: Bot token is invalid or regenerated
-- `Guild not found`: Guild ID is incorrect
-- `Missing permissions`: Bot lacks Discord permissions
-- `Rate limited`: Too many API requests (temporary)
+- `FATAL: Bot token not found or could not be decrypted.`: Token encryption error or missing token
+- `FATAL: Invalid Discord Bot Token provided.`: Bot token format is incorrect
+- `Invalid guild id provided`: Guild ID is incorrect or not found
+- `Rate limited`: Too many API requests (temporary, automatic retry)
 
 ### 3. Container Actions Not Working
 
@@ -175,25 +214,49 @@ docker logs ddc | grep -i "command\|slash"
 
 **Symptoms:**
 - Cannot log into Web UI
-- "Invalid credentials" errors
+- "Authentication Required" errors
+- "Too many login attempts" (Rate Limited)
 - Password not working
 
 **Solutions:**
 
-**Reset to Default Password:**
-1. Stop container: `docker stop ddc`
-2. Edit `config/web_config.json`
-3. Reset password hash to default or delete the file
-4. Start container: `docker start ddc`
-5. Login with `admin`/`admin`
+**First Time Setup:**
+If no password is configured yet:
+1. Visit `http://your-server:9374/setup` for guided setup
+2. Or use temporary credentials: username `admin`, password `setup`
+3. Set a permanent password through the Web UI
 
-**Check Password Hash:**
+**Reset Password Using Script:**
 ```bash
-# View current web config
-cat config/web_config.json
+# Use the built-in password reset script
+docker exec -it ddc python /app/scripts/reset_password.py
 
-# Should contain valid password hash
+# Follow the prompts to set a new password
 ```
+
+**Manual Password Reset:**
+```bash
+# Stop container
+docker stop ddc
+
+# Delete web config to reset
+rm config/web_config.json
+
+# Start container
+docker start ddc
+
+# Use first-time setup process
+```
+
+**Rate Limiting:**
+- The Web UI has rate limiting: 100 requests per minute per IP
+- If you see "Too many login attempts", wait 60 seconds
+- Check logs: `docker logs ddc | grep "Rate limit"`
+
+**Session Timeout:**
+- Sessions last 30 days by default
+- Session cookies are secure (HTTPS) and HttpOnly
+- Clear browser cookies if experiencing session issues
 
 ### 7. Performance Issues
 
@@ -201,29 +264,42 @@ cat config/web_config.json
 - Slow response times
 - High CPU/memory usage
 - Timeouts in Discord
+- Background refresh lag
 
 **Optimization Steps:**
 
-**Adjust Cache Settings:**
-```bash
-# In .env file or environment variables
-DDC_DOCKER_CACHE_DURATION=150     # Increase cache time
-DDC_BACKGROUND_REFRESH_INTERVAL=60 # Reduce refresh frequency
-```
+**Check Current Cache Settings:**
+The application uses several cache mechanisms:
+- Docker status cache (default: 30 seconds)
+- Background refresh interval (default: 30 seconds)
+- Configuration cache (automatic with invalidation)
 
 **Monitor Resources:**
 ```bash
 # Check container resource usage
-docker stats ddc
+docker stats ddc --no-stream
+
+# Check memory usage inside container
+docker exec ddc free -h
 
 # Check system resources
 htop  # or top
+```
+
+**Review Logs for Performance Issues:**
+```bash
+# Check for slow operations
+docker logs ddc | grep -i "slow\|timeout\|performance"
+
+# Monitor background refresh
+docker logs ddc | grep -i "refresh\|cache"
 ```
 
 **Enable Performance Monitoring:**
 1. Access Web UI
 2. Enable "Scheduler Debug Mode"
 3. Monitor logs for performance metrics
+4. Check action log for slow operations
 
 ### 8. Container Status Not Updating
 
@@ -259,30 +335,69 @@ docker exec ddc docker stats --no-stream
 - Scheduled tasks not executing
 - Tasks show as "inactive"
 - Timing issues with schedules
+- Tasks execute at wrong times
 
 **Solutions:**
 
 **Check Container Permissions:**
-- Verify target container has required action permissions
-- Ensure container is marked as "Active"
+```bash
+# Verify container configuration
+docker exec ddc cat /app/config/containers/<container_name>.json
+
+# Should show allowed_actions including the scheduled action
+# Example: "allowed_actions": ["start", "stop", "restart"]
+```
 
 **Check Channel Permissions:**
 - Verify channel has "task" permissions enabled
 - Tasks respect channel permission restrictions
+- Task actions are limited by both container AND channel permissions
+
+**Verify Task Configuration:**
+```bash
+# List all tasks
+docker exec ddc ls -la /app/config/tasks/
+
+# View specific task file
+docker exec ddc cat /app/config/tasks/<task_id>.json
+
+# Check for:
+# - "is_active": true
+# - Valid cron schedule
+# - Valid container_name
+# - Valid action
+```
 
 **Debug Task Execution:**
 1. Enable "Scheduler Debug Mode" in Web UI
 2. Monitor logs during task execution time
 3. Check for error messages in logs
 
-**Verify System Time:**
 ```bash
-# Check system timezone
+# Watch scheduler logs in real-time
+docker logs ddc -f | grep -i "scheduler\|task"
+
+# Check for specific task execution
+docker logs ddc | grep "task_id:<task_id>"
+```
+
+**Verify System Time and Timezone:**
+```bash
+# Check container timezone
 docker exec ddc date
 docker exec ddc cat /etc/timezone
 
-# Should match your configured timezone
+# Should match your configured timezone in Web UI
+
+# Test timezone conversion
+docker exec ddc python -c "from datetime import datetime; import pytz; print(datetime.now(pytz.timezone('Your/Timezone')))"
 ```
+
+**Common Task Scheduler Errors:**
+- `Task validation failed`: Missing required fields or invalid values
+- `Container not found`: Container name doesn't match any active container
+- `Permission denied`: Action not in allowed_actions list
+- `Invalid cron expression`: Schedule format is incorrect
 
 ## Diagnostic Commands
 
@@ -298,6 +413,9 @@ docker logs ddc -f
 
 # Filter for errors
 docker logs ddc | grep -i "error\|exception\|failed"
+
+# View logs with timestamps
+docker logs ddc --timestamps
 ```
 
 **Check Specific Components:**
@@ -305,11 +423,34 @@ docker logs ddc | grep -i "error\|exception\|failed"
 # Bot connection issues
 docker logs ddc | grep -i "discord\|bot\|guild"
 
-# Configuration issues  
+# Configuration issues
 docker logs ddc | grep -i "config\|permission\|save"
 
 # Task scheduler issues
 docker logs ddc | grep -i "task\|schedule\|cron"
+
+# Docker operations
+docker logs ddc | grep -i "docker\|container"
+
+# Authentication issues
+docker logs ddc | grep -i "auth\|login\|password"
+```
+
+**Log File Locations:**
+```bash
+# Container log files (inside container)
+/app/logs/bot.log          # Bot-specific logs
+/app/logs/bot_error.log    # Bot errors
+/app/logs/discord.log      # Discord API logs
+/app/logs/webui.log         # Web UI logs
+
+# Access log files directly
+docker exec ddc cat /app/logs/bot_error.log | tail -50
+docker exec ddc cat /app/logs/webui.log | tail -50
+
+# On host (if volume mounted)
+/mnt/user/appdata/dockerdiscordcontrol/logs/  # Unraid
+/path/to/dockerdiscordcontrol/logs/           # Other systems
 ```
 
 ### System Information
@@ -384,6 +525,23 @@ Enable debug logging for detailed troubleshooting:
 - Configuration loading and validation
 - Task scheduling and execution details
 - Performance metrics and bottlenecks
+- Docker API calls and responses
+- Cache hit/miss information
+- Service initialization sequence
+
+### Debug Log Examples
+
+```bash
+# Enable debug and watch logs
+docker logs ddc -f
+
+# Common debug patterns:
+# [DEBUG] ConfigService cache invalidated due to critical settings change
+# [DEBUG] Task is valid, calculating next execution time...
+# [DEBUG] Docker status cache hit for container: mycontainer
+# [INFO] All loggers set to DEBUG level
+# [DEBUG] Entered time: 14:30:00 in timezone America/New_York
+```
 
 ## Getting Help
 
@@ -441,18 +599,40 @@ If DDC is completely broken:
 
 2. **Backup Configuration:**
    ```bash
-   cp -r config config.backup
+   # Backup entire config directory
+   cp -r /path/to/dockerdiscordcontrol/config /path/to/dockerdiscordcontrol/config.backup.$(date +%Y%m%d)
+
+   # Or backup specific files
+   cp config/config.json config/config.json.backup
+   cp -r config/containers config/containers.backup
+   cp -r config/tasks config/tasks.backup
    ```
 
 3. **Reset Configuration:**
    ```bash
-   rm config/*.json  # Remove all config files
+   # Option 1: Remove only main config (keeps containers/tasks)
+   rm config/config.json config/web_config.json
+
+   # Option 2: Complete reset (removes everything)
+   rm -rf config/*.json config/containers config/tasks config/info
    ```
 
 4. **Start Fresh:**
    ```bash
    docker start ddc
-   # Reconfigure through Web UI
+   # Visit http://your-server:9374/setup for first-time setup
+   ```
+
+5. **Restore Partial Configuration (if needed):**
+   ```bash
+   # Restore only container configurations
+   cp -r config.backup/containers config/
+
+   # Restore only tasks
+   cp -r config.backup/tasks config/
+
+   # Fix permissions after restore
+   docker exec ddc /app/scripts/fix_permissions.sh
    ```
 
 ### Rollback Container
@@ -460,14 +640,105 @@ If DDC is completely broken:
 If update caused issues:
 
 ```bash
-# Stop current container
+# Stop and remove current container
 docker stop ddc && docker rm ddc
 
-# Pull previous version (if available)
-docker pull ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:previous-tag
+# Pull previous version (replace 'v1.x.x' with actual version)
+docker pull ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:v1.x.x
 
-# Start with previous version
-docker run ... # Use your original run command
+# Start with previous version (adjust paths as needed)
+docker run -d \
+  --name=ddc \
+  -p 9374:9374 \
+  -v /path/to/config:/app/config \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:v1.x.x
+```
+
+### Data Recovery
+
+If configuration files are corrupted:
+
+```bash
+# Check for backup files (DDC creates backups on migration)
+docker exec ddc ls -la /app/config/*.backup
+
+# Find recent backups
+docker exec ddc find /app/config -name "*.backup" -o -name "*.json.old"
+
+# Restore from backup
+docker exec ddc cp /app/config/config.json.backup /app/config/config.json
+
+# Validate JSON syntax
+docker exec ddc python -m json.tool /app/config/config.json > /dev/null && echo "Valid JSON"
+```
+
+### Nuclear Option - Fresh Install
+
+If nothing else works:
+
+```bash
+# 1. Stop and remove container
+docker stop ddc && docker rm ddc
+
+# 2. Backup and remove all data
+mv /path/to/dockerdiscordcontrol /path/to/dockerdiscordcontrol.broken.$(date +%Y%m%d)
+
+# 3. Create fresh directory structure
+mkdir -p /path/to/dockerdiscordcontrol/config
+mkdir -p /path/to/dockerdiscordcontrol/logs
+
+# 4. Pull latest image
+docker pull ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest
+
+# 5. Start fresh container
+docker run -d \
+  --name=ddc \
+  -p 9374:9374 \
+  -v /path/to/dockerdiscordcontrol/config:/app/config \
+  -v /path/to/dockerdiscordcontrol/logs:/app/logs \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest
+
+# 6. Access setup page
+# Visit http://your-server:9374/setup
+```
+
+## Additional Troubleshooting Resources
+
+### Helper Scripts
+
+DDC includes several helper scripts for common tasks:
+
+```bash
+# Fix permissions
+docker exec ddc /app/scripts/fix_permissions.sh
+
+# Reset password
+docker exec -it ddc python /app/scripts/reset_password.py
+
+# Verify all systems
+docker exec ddc python /app/scripts/verify_all_systems.py
+
+# Test environment
+docker exec ddc /app/scripts/test_environment.sh
+```
+
+### Configuration Validation
+
+```bash
+# Validate configuration files
+docker exec ddc python -c "
+from services.config.config_service import load_config
+try:
+    config = load_config()
+    print('Configuration loaded successfully')
+    print(f'Bot configured: {bool(config.get(\"discord_bot_token\"))}')
+    print(f'Containers: {len(config.get(\"servers\", []))}')
+    print(f'Channels: {len(config.get(\"channels\", []))}')
+except Exception as e:
+    print(f'Configuration error: {e}')
+"
 ```
 
 This troubleshooting guide covers the most common issues. For additional help, check the other wiki pages or create an issue on GitHub. 

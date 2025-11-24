@@ -99,30 +99,127 @@ When generating the invite URL, select these permissions:
 
 ## Step 7: Configure DDC
 
-In the DDC Web UI (`http://your-server:9374`):
+### Option 1: Via Web UI (Recommended)
 
-1. **Discord Bot Token**: Paste your bot token
-2. **Guild ID**: Paste your server ID
-3. **Channel Configuration**: Set up channel permissions
-4. **Save and Restart**: Save configuration and restart the container
+Access the DDC Web UI at `http://your-server:9374`:
+
+1. **Login with first-time credentials:**
+   - Username: `admin`
+   - Password: `setup`
+   - Or visit `/setup` for guided configuration
+
+2. **Configure Bot Settings:**
+   - Navigate to Configuration section
+   - **Discord Bot Token**: Paste your bot token (from Step 4)
+   - **Guild ID**: Paste your Discord server ID (from Step 5)
+   - **Language**: Select your preferred language (English, German, or French)
+   - **Timezone**: Set your timezone for scheduling features
+
+3. **Configure Container Management:**
+   - Go to Container Management section
+   - Select which Docker containers should be controllable from Discord
+   - Mark containers as "Active" to show them in Discord
+   - Configure allowed actions (start, stop, restart)
+
+4. **Configure Channel Permissions:**
+   - Go to Channel Configuration section
+   - Add Discord channel IDs where the bot should respond
+   - Set permissions for each channel (status only, or full control)
+   - Configure auto-refresh settings if desired
+
+5. **Save Configuration:**
+   - Click "Save" to apply all settings
+   - The bot will automatically connect to Discord
+   - No container restart needed - changes apply immediately
+
+### Option 2: Via Environment Variables
+
+Alternatively, set the bot token via environment variable in `docker-compose.yml`:
+
+```yaml
+environment:
+  DISCORD_BOT_TOKEN: "your_bot_token_here"
+```
+
+Then configure the Guild ID and other settings via the Web UI.
+
+**Note:** You can configure the bot token in either location. The Web UI method is recommended as it encrypts the token automatically.
+
+## Step 8: Verify Bot Connection
+
+After configuration, verify the bot is working:
+
+1. **Check Container Logs:**
+   ```bash
+   docker logs ddc --tail 50
+   ```
+   Look for messages like:
+   - "Bot token ending in: ...XXXX"
+   - "Successfully connected to Discord"
+   - "Bot is ready and online"
+
+2. **Test in Discord:**
+   - Go to your Discord server
+   - Type `/` in any channel
+   - You should see DDC commands like `/serverstatus`, `/control`, etc.
+   - Try `/serverstatus` to view your containers
+
+3. **Check Bot Status:**
+   - The bot should appear online in your Discord server's member list
+   - Its status will show as "Online" with a green indicator
 
 ## Common Issues
 
 ### Bot Not Responding
-- **Check Token**: Ensure bot token is correct
-- **Check Guild ID**: Verify server ID is correct
-- **Check Permissions**: Bot needs appropriate permissions
-- **Check Intents**: Enable required privileged intents
+
+**Symptoms:** Bot appears offline or doesn't respond to commands
+
+**Solutions:**
+- **Check Token**: Verify bot token is correct in Web UI or environment variable
+- **Check Guild ID**: Ensure Discord server ID is correct
+- **Check Intents**: Verify both "Server Members Intent" and "Message Content Intent" are enabled in Discord Developer Portal
+- **Check Permissions**: Bot needs "Use Slash Commands" and "Send Messages" permissions
+- **Check Logs**: Run `docker logs ddc` to see connection errors
+
+### Bot Shows "Invalid Token" Error
+
+**Symptoms:** Logs show "FATAL: Invalid Discord Bot Token provided"
+
+**Solutions:**
+1. Regenerate bot token in Discord Developer Portal
+2. Update token in DDC Web UI
+3. Ensure no extra spaces or characters in the token
+4. If using environment variable, verify `.env` file format
 
 ### Missing Slash Commands
-- **Wait for Registration**: Commands can take up to 1 hour to appear
-- **Check Permissions**: Bot needs "Use Slash Commands" permission
-- **Restart Bot**: Try restarting the DDC container
+
+**Symptoms:** Bot is online but commands don't appear when typing `/`
+
+**Solutions:**
+- **Wait for Registration**: Commands can take up to 1 hour to appear globally
+- **Force Refresh**: Restart Discord client (Ctrl+R on desktop)
+- **Check Permissions**: Bot needs "Use Slash Commands" permission in the channel
+- **Kick and Re-invite**: Remove bot from server and re-add using the invite URL
 
 ### Permission Denied Errors
-- **Check Channel Permissions**: Configure channel permissions in DDC Web UI
-- **Bot Role Position**: Ensure bot role is high enough in server hierarchy
-- **Channel Overrides**: Check channel-specific permission overrides
+
+**Symptoms:** Bot responds but says "You don't have permission" or similar
+
+**Solutions:**
+- **Check Channel Configuration**: In DDC Web UI, ensure the channel is configured with proper permissions
+- **Bot Role Position**: In Discord server settings, move bot role higher than member roles
+- **Channel Overrides**: Check channel-specific permission overrides in Discord
+- **Admin Users**: In DDC Web UI, add user IDs to admin list if using status channels
+
+### Bot Token Not Found
+
+**Symptoms:** Bot won't start, logs show "Bot token not found or could not be decrypted"
+
+**Solutions:**
+1. **Via Web UI**: Configure token at `http://your-server:9374`
+2. **Via Environment Variable**: Set `DISCORD_BOT_TOKEN` in docker-compose.yml
+3. **Check Configuration File**: Verify `/app/config/config.json` exists and is readable
+4. Wait 60 seconds - the bot retries token loading automatically
 
 ## Security Best Practices
 
@@ -143,6 +240,7 @@ In the DDC Web UI (`http://your-server:9374`):
 
 ## Next Steps
 
-- [📖 Installation Guide](Installation-Guide) - Install DDC
-- [⚙️ Configuration](Configuration) - Configure container permissions
-- [Troubleshooting](Troubleshooting) - Common issues and solutions 
+- [Installation Guide](Installation-Guide.md) - Install DDC if you haven't already
+- [Configuration](Configuration.md) - Detailed configuration options
+- [Web UI Settings](WebUI_Settings.md) - Explore all Web UI features
+- [Troubleshooting](Troubleshooting.md) - Common issues and solutions 

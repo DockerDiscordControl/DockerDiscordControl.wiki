@@ -1,20 +1,27 @@
 # Development Guide
 
-This guide covers contributing to DockerDiscordControl, development setup, and coding standards.
+This guide covers contributing to DockerDiscordControl v2.0, development setup, and coding standards.
 
 ## Getting Started
 
 ### Prerequisites
 
 **Required Software:**
-- **Python 3.9+**: Core runtime environment
-- **Docker**: For containerization and testing
-- **Git**: Version control
-- **Code Editor**: VS Code, PyCharm, or similar
+- **Python 3.12**: Core runtime environment (3.9+ supported)
+- **Docker 20.10+**: For containerization and testing
+- **Git 2.30+**: Version control
+- **Code Editor**: VS Code (recommended), PyCharm, or similar
+
+**Recommended Tools:**
+- **pytest 8.3.4**: For running tests
+- **flake8**: For code linting
+- **pylint**: For code quality checks
+- **Docker Compose**: For integrated testing
 
 **Development Environment:**
-- **Linux/macOS**: Recommended for development
-- **Windows**: WSL2 recommended for best compatibility
+- **Linux/macOS**: Recommended for development (native Docker support)
+- **Windows**: WSL2 + Docker Desktop required for best compatibility
+- **Unraid**: Can be used for testing but not recommended for development
 
 ### Repository Setup
 
@@ -53,39 +60,144 @@ FLASK_SECRET_KEY=$(openssl rand -hex 32)
 DDC_ADMIN_PASSWORD=dev_password
 ```
 
-## Project Structure
+## Project Structure (v2.0)
 
 ```
 DockerDiscordControl/
-├── app/                          # Flask web application
-│   ├── blueprints/              # Flask blueprints
-│   │   ├── main_routes.py       # Main web routes
+├── app/                          # Application layer
+│   ├── blueprints/              # Flask web blueprints
+│   │   ├── main_routes.py       # Main configuration routes
 │   │   ├── log_routes.py        # Log viewing routes
-│   │   └── tasks_bp.py          # Task management routes
-│   ├── static/                  # Static web assets
-│   │   ├── css/                 # Stylesheets
-│   │   ├── js/                  # JavaScript files
-│   │   └── vendor/              # Third-party assets
-│   ├── templates/               # Jinja2 templates
-│   │   ├── _base.html           # Base template
-│   │   ├── config.html          # Main configuration page
-│   │   └── tasks/               # Task-related templates
-│   └── utils/                   # App utilities
-├── cogs/                        # Discord bot cogs
-│   ├── docker_control.py       # Main container control
-│   ├── scheduler_commands.py   # Task scheduling
-│   ├── command_handlers.py     # Command implementations
-│   └── translation_manager.py  # Multi-language support
-├── utils/                       # Core utilities
-│   ├── config_loader.py        # Configuration management
-│   ├── config_manager.py       # Advanced config handling
-│   ├── docker_utils.py         # Docker operations
-│   ├── logging_utils.py        # Centralized logging
-│   └── scheduler.py            # Task scheduling system
-├── config/                      # Configuration files
-├── logs/                        # Application logs
-├── scripts/                     # Utility scripts
-└── wiki/                        # Documentation content
+│   │   ├── tasks_bp.py          # Task management routes
+│   │   ├── action_log_routes.py # Action logging routes
+│   │   └── security_routes.py   # Authentication routes
+│   ├── bootstrap/                # Application initialization
+│   │   ├── performance.py       # Performance bootstrap
+│   │   └── runtime.py           # Runtime initialization
+│   ├── bot/                      # Bot application layer
+│   │   ├── factory.py           # Bot factory pattern
+│   │   ├── commands.py          # Command registration
+│   │   ├── events.py            # Event handler registration
+│   │   ├── runtime.py           # Bot runtime management
+│   │   └── startup_steps/       # Modular startup system
+│   │       ├── sequence.py      # Startup sequence coordinator
+│   │       ├── commands.py      # Command registration step
+│   │       ├── cooldowns.py     # Cooldown system initialization
+│   │       ├── diagnostics.py   # Health check step
+│   │       ├── member_count.py  # Member count initialization
+│   │       ├── notifications.py # Notification setup
+│   │       ├── power.py         # Power system initialization
+│   │       └── scheduler.py     # Scheduler startup
+│   └── web/                      # Web application layer
+│       ├── app_factory.py       # Flask factory pattern
+│       ├── blueprints.py        # Blueprint registration
+│       ├── config.py            # Web configuration
+│       ├── extensions.py        # Flask extension setup
+│       ├── logging.py           # Web logging setup
+│       └── security.py          # Security middleware
+├── cogs/                         # Discord bot command modules
+│   ├── docker_control.py        # Main container control (240KB)
+│   ├── control_ui.py            # Discord UI components (157KB)
+│   ├── status_handlers.py       # Status display logic
+│   ├── status_info_integration.py # Status + info integration
+│   ├── scheduler_commands.py    # Task scheduling commands
+│   ├── translation_manager.py   # i18n system (219KB)
+│   ├── autocomplete_handlers.py # Command autocomplete
+│   ├── enhanced_info_modal_simple.py # Info modals
+│   ├── control_helpers.py       # Helper functions
+│   └── admin_overview.py        # Admin commands
+├── services/                     # SERVICE-FIRST business logic
+│   ├── config/                  # Configuration management
+│   │   ├── config_service.py   # Unified configuration service
+│   │   ├── config_cache_service.py # Config caching
+│   │   ├── config_validation_service.py # Validation
+│   │   └── config_migration_service.py # Config migration
+│   ├── docker_service/          # Docker operations
+│   │   └── status_cache_runtime.py # Status caching
+│   ├── docker_status/           # Docker status management
+│   │   ├── fetch_service.py    # Status fetching
+│   │   ├── performance_service.py # Performance profiling
+│   │   └── models.py           # Status data models
+│   ├── donation/                # Donation system
+│   │   ├── unified_donation_service.py # Main donation service
+│   │   └── unified/            # Unified donation components
+│   │       ├── service.py      # Core donation logic
+│   │       ├── events.py       # Event handling
+│   │       ├── member_count.py # Member-based donations
+│   │       ├── models.py       # Data models
+│   │       ├── processors.py   # Donation processing
+│   │       ├── reset.py        # Reset functionality
+│   │       └── validation.py   # Donation validation
+│   ├── mech/                    # Mech evolution system
+│   │   ├── mech_service.py     # Main mech service
+│   │   ├── mech_service_adapter.py # Backward compatibility
+│   │   ├── mech_levels.py      # Evolution levels
+│   │   ├── progress_paths.py   # Display paths
+│   │   └── progress/           # Progress tracking
+│   │       └── runtime.py      # Progress runtime
+│   ├── infrastructure/          # Infrastructure services
+│   │   ├── event_manager.py    # Event-driven communication
+│   │   ├── spam_protection_service.py # Spam protection
+│   │   ├── container_info_service.py # Container info
+│   │   ├── container_status_service.py # Status tracking
+│   │   ├── action_log_service.py # Action logging
+│   │   ├── action_logger.py    # Action logger
+│   │   ├── docker_connectivity_service.py # Docker health
+│   │   ├── dynamic_cooldown_manager.py # Cooldowns
+│   │   └── update_notifier.py  # Update notifications
+│   ├── discord/                 # Discord-specific services
+│   │   ├── conditional_update_cache_service.py # UI caching
+│   │   └── embed_helper_service.py # Embed generation
+│   ├── scheduling/              # Task scheduling
+│   │   └── runtime.py          # Scheduler runtime
+│   ├── admin/                   # Admin utilities
+│   ├── status/                  # Status services
+│   └── exceptions.py           # Service exceptions
+├── utils/                        # Shared utilities
+│   ├── observability.py        # Logging and monitoring
+│   └── (legacy utilities)      # Being migrated to services/
+├── config/                       # Configuration files (JSON)
+│   ├── config.json             # Main configuration
+│   ├── containers.json         # Container definitions
+│   ├── mech_config.json        # Mech state
+│   ├── donation_config.json    # Donation settings
+│   ├── info/                   # Container info files
+│   └── tasks/                  # Scheduled tasks
+├── tests/                        # Comprehensive test suite
+│   ├── unit/                   # Unit tests
+│   │   ├── cogs/               # Cog tests
+│   │   └── services/           # Service tests
+│   │       ├── config/
+│   │       ├── docker/
+│   │       ├── donation/
+│   │       ├── mech/
+│   │       └── scheduler/
+│   ├── integration/            # Integration tests
+│   ├── test_*.py               # Various test modules
+│   └── pytest.ini              # Test configuration
+├── scripts/                      # Utility scripts
+│   ├── entrypoint.sh           # Docker entrypoint
+│   ├── fix_permissions.sh      # Permission fixer
+│   ├── migrate_from_v1.sh      # V1 migration
+│   ├── reset_mech.sh           # Mech reset
+│   └── run_tests*.sh           # Test runners
+├── cached_animations/            # WebP animations (v2.0: cached only)
+├── cached_displays/              # Pre-rendered mech displays
+├── templates/                    # Jinja2 templates (shared)
+├── logs/                         # Application logs
+├── bot.py                        # Discord bot entry point
+├── wsgi.py                       # Web UI entry point
+├── gunicorn_config.py           # Gunicorn configuration
+├── supervisord.conf             # Process manager config
+├── Dockerfile                    # Alpine-based container
+├── docker-compose.yml           # Compose configuration
+├── requirements.txt             # Python dependencies
+├── requirements.prod.txt        # Production dependencies
+├── requirements-test.txt        # Test dependencies
+├── pytest.ini                    # Pytest configuration
+├── .flake8                       # Flake8 configuration
+├── .pylintrc                     # Pylint configuration
+└── README.md                     # Project documentation
 ```
 
 ## Development Workflow
@@ -516,36 +628,107 @@ cp .env.example .env
 echo "Development environment ready!"
 ```
 
-## Architecture Overview
+## Architecture Overview (v2.0)
 
-### Component Interaction
+### Service-First Architecture
+
+DDC v2.0 follows strict **Service-First** principles:
+
+1. **All business logic lives in services/** directory
+2. **No logic duplication** between Bot and Web UI
+3. **Event-driven communication** via EventManager
+4. **Singleton pattern** for resource efficiency
+5. **Immutable dataclasses** for type safety
+6. **ServiceResult pattern** for consistent error handling
+
+**Key Architectural Decisions:**
+
+**Services Layer Organization:**
+```
+services/
+├── config/         # Configuration management (single source of truth)
+├── docker_status/  # Docker operations and caching
+├── mech/           # Mech evolution system
+├── donation/       # Donation processing
+├── infrastructure/ # Cross-cutting concerns (events, logging, spam)
+├── scheduling/     # Task scheduling
+└── discord/        # Discord-specific helpers
+```
+
+**Frontend Layer Organization:**
+```
+app/
+├── bot/           # Discord bot layer (presentation only)
+│   ├── commands.py    # Command registration
+│   ├── events.py      # Event handling
+│   └── startup_steps/ # Modular initialization
+└── web/           # Flask web layer (presentation only)
+    ├── app_factory.py # Flask factory
+    └── blueprints.py  # Route registration
+
+cogs/              # Discord command implementations
+├── docker_control.py  # Calls services.docker_status
+├── control_ui.py      # UI generation (uses services.discord)
+└── status_handlers.py # Status display (uses services.docker_status)
+```
+
+### Component Interaction (Service-First)
 
 ```
-┌─────────────────┐    ┌─────────────────┐
-│   Discord Bot   │    │    Web UI       │
-│     (bot.py)    │    │   (Flask App)   │
-└─────────┬───────┘    └─────────┬───────┘
-          │                      │
-          └──────────┬───────────┘
-                     │
-          ┌─────────────────┐
-          │  Core Utils     │
-          │ (config, logs,  │
-          │  docker, etc.)  │
-          └─────────┬───────┘
-                    │
-          ┌─────────────────┐
-          │  Docker Engine  │
-          │ (Container Mgmt)│
-          └─────────────────┘
+┌─────────────────────────────────────────────────────────┐
+│                     Presentation Layer                   │
+│  ┌────────────────┐          ┌────────────────┐        │
+│  │  Discord Bot   │          │   Web UI       │        │
+│  │  (bot.py)      │          │   (wsgi.py)    │        │
+│  └────────┬───────┘          └────────┬───────┘        │
+└───────────┼──────────────────────────┼─────────────────┘
+            │                          │
+            │    ┌─────────────────┐   │
+            └────►  EventManager   ◄───┘
+                 │  (decoupling)   │
+                 └────────┬────────┘
+                          │
+┌─────────────────────────┼─────────────────────────────┐
+│                    Service Layer                       │
+│  ┌──────────────┐  ┌──────────────┐  ┌─────────────┐ │
+│  │ ConfigService│  │DockerService │  │ MechService │ │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬──────┘ │
+│  ┌──────────────┐  ┌──────────────┐  ┌─────────────┐ │
+│  │Infrastructure│  │ Scheduling   │  │  Discord    │ │
+│  │   Services   │  │   Service    │  │  Services   │ │
+│  └──────┬───────┘  └──────┬───────┘  └──────┬──────┘ │
+└─────────┼──────────────────┼─────────────────┼────────┘
+          │                  │                 │
+┌─────────┼──────────────────┼─────────────────┼────────┐
+│         ▼                  ▼                 ▼        │
+│  ┌──────────────┐  ┌──────────────┐  ┌─────────────┐ │
+│  │Docker Engine │  │ File System  │  │Discord API  │ │
+│  │  (Socket)    │  │ (JSON Files) │  │ (REST/WS)   │ │
+│  └──────────────┘  └──────────────┘  └─────────────┘ │
+└──────────────────────────────────────────────────────┘
 ```
 
-### Data Flow
+### Data Flow Examples
 
-1. **Configuration**: Web UI → Config Files → Bot
-2. **Commands**: Discord → Bot → Docker Engine
-3. **Status**: Docker Engine → Cache → Bot/Web UI
-4. **Logs**: All Components → Centralized Logging
+**Container Start Command:**
+1. User clicks "Start" in Discord → `cogs/control_ui.py`
+2. Cog calls → `services/docker_status/fetch_service.py`
+3. Service executes Docker API call
+4. Service emits event → `event_manager.emit('container.started')`
+5. Listeners react:
+   - `action_log_service` logs the action
+   - `status_cache` invalidates cache
+   - Discord UI updates via callback
+6. Result returned to user
+
+**Configuration Update (Web UI):**
+1. User saves config → `app/blueprints/main_routes.py`
+2. Blueprint calls → `services/config/config_service.py`
+3. Service validates and saves config
+4. Cache invalidated → `config_cache_service.invalidate_cache()`
+5. Event emitted → `event_manager.emit('config.updated')`
+6. Bot receives event and reloads config
+7. Web UI confirms success
 
 ## Troubleshooting Development Issues
 
