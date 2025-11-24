@@ -416,8 +416,8 @@ docker stats ddc --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{
 
 **Need help with Alpine migration?**
 
-- **Documentation**: [Performance Guide](Performance-and-Architecture.md)
-- **Memory Optimization**: [Memory Guide](Memory-Optimization.md)
+- **Documentation**: [Performance Guide](Performance-and-Architecture)
+- **Memory Optimization**: [Memory Guide](Memory-Optimization)
 - **Issues**: [GitHub Issues](https://github.com/DockerDiscordControl/DockerDiscordControl/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/DockerDiscordControl/DockerDiscordControl/discussions)
 

@@ -320,7 +320,7 @@ docker run -d \
 
 2. **Initial Configuration** (via Web UI)
    - **IMPORTANT:** Change the default password immediately
-   - Enter your Discord bot token (from [Discord Bot Setup](Discord-Bot-Setup.md))
+   - Enter your Discord bot token (from [Discord Bot Setup](Discord-Bot-Setup))
    - Enter your Discord Guild ID (server ID)
    - Configure language and timezone
    - Select containers to manage
@@ -391,7 +391,7 @@ docker stop ddc && docker rm ddc
 
 ## Next Steps
 
-- [Discord Bot Setup](Discord-Bot-Setup.md) - Create and configure your Discord bot
-- [Configuration Guide](Configuration.md) - Detailed configuration options
-- [Security Guide](Security.md) - Secure your installation
-- [Troubleshooting](Troubleshooting.md) - Solve common problems 
+- [Discord Bot Setup](Discord-Bot-Setup) - Create and configure your Discord bot
+- [Configuration Guide](Configuration) - Detailed configuration options
+- [Security Guide](Security) - Secure your installation
+- [Troubleshooting](Troubleshooting) - Solve common problems 

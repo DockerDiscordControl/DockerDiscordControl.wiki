@@ -240,7 +240,7 @@ After configuration, verify the bot is working:
 
 ## Next Steps
 
-- [Installation Guide](Installation-Guide.md) - Install DDC if you haven't already
-- [Configuration](Configuration.md) - Detailed configuration options
-- [Web UI Settings](WebUI_Settings.md) - Explore all Web UI features
-- [Troubleshooting](Troubleshooting.md) - Common issues and solutions 
+- [Installation Guide](Installation-Guide) - Install DDC if you haven't already
+- [Configuration](Configuration) - Detailed configuration options
+- [Web UI Settings](WebUI_Settings) - Explore all Web UI features
+- [Troubleshooting](Troubleshooting) - Common issues and solutions 

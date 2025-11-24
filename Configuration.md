@@ -19,7 +19,7 @@ This means values configured via the Web UI take precedence over environment var
 ### Step 2: Configure Bot Credentials
 
 1. Go to **Configuration** section in Web UI
-2. Enter your **Discord Bot Token** (from [Discord Bot Setup](Discord-Bot-Setup.md))
+2. Enter your **Discord Bot Token** (from [Discord Bot Setup](Discord-Bot-Setup))
 3. Enter your **Guild ID** (Discord server ID)
 4. Select **Language** (English, German, or French)
 5. Set **Timezone** for scheduling features
@@ -496,7 +496,7 @@ TZ: America/New_York
 
 ## Next Steps
 
-- [Web UI Settings](WebUI_Settings.md) - Detailed Web UI features
-- [Security](Security.md) - Security best practices
-- [Troubleshooting](Troubleshooting.md) - Common issues and solutions
-- [Mech System](Mech_System.md) - Evolution and gamification features
+- [Web UI Settings](WebUI_Settings) - Detailed Web UI features
+- [Security](Security) - Security best practices
+- [Troubleshooting](Troubleshooting) - Common issues and solutions
+- [Mech System](Mech_System) - Evolution and gamification features

@@ -14,27 +14,27 @@
 
 ## Getting Started
 
-### [Installation Guide](Installation-Guide.md)
+### [Installation Guide](Installation-Guide)
 Step-by-step installation instructions for Docker Compose, Unraid, Synology, and other platforms.
 
-### [Discord Bot Setup](Discord-Bot-Setup.md)
+### [Discord Bot Setup](Discord-Bot-Setup)
 Complete guide to creating your Discord bot, setting up permissions, and obtaining required credentials.
 
-### [Configuration](Configuration.md)
+### [Configuration](Configuration)
 Comprehensive guide to environment variables, configuration files, and default values.
 
 ## Advanced Documentation
 
-### [Architecture](Architecture.md)
+### [Architecture](Architecture)
 Understand the technical design, service-oriented architecture, and data flow of DDC.
 
-### [Web UI Settings](WebUI_Settings.md)
+### [Web UI Settings](WebUI_Settings)
 Detailed explanation of all settings available in the Web Dashboard, including Spam Protection and Advanced Settings.
 
-### [Mech System](Mech_System.md)
+### [Mech System](Mech_System)
 Deep dive into the gamification mechanics: Evolution levels, Power decay, and Animation dynamics.
 
-### [Security](Security.md)
+### [Security](Security)
 Information about authentication, permissions, and security best practices.
 
 ---
