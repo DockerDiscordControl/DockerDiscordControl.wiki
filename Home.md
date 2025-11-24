@@ -1,113 +1,33 @@
-# DockerDiscordControl Wiki
+# Welcome to the DockerDiscordControl Wiki
 
-Control your Docker containers directly from Discord.
-
-DockerDiscordControl (DDC) is an application that bridges Discord and Docker, allowing you to manage containers through Discord commands and a web interface. Built on Alpine Linux for security and minimal resource usage.
-
-## Quick Start
-
-| Step | Guide | Description |
-|------|--------|-------------|
-| 1 | [Discord Bot Setup](Discord-Bot-Setup) | Create Discord bot and get credentials |
-| 2 | [Installation Guide](Installation-Guide) | Install DDC on your platform |
-| 3 | [Configuration](Configuration) | Set up web interface and permissions |
-
-For first-time users, start with the [Installation Guide](Installation-Guide).
-
-## Documentation
-
-### Setup & Configuration
-- [Installation Guide](Installation-Guide) - Setup for Docker Compose, Unraid, Synology
-- [Discord Bot Setup](Discord-Bot-Setup) - Create and configure your Discord bot
-- [Configuration](Configuration) - Web UI setup, permissions, security settings
-
-### Features & Usage
-- [Task System](Task-System) - Schedule automated container actions
-- [Performance & Architecture](Performance-and-Architecture) - System architecture and optimizations
-- [Alpine Linux Migration](Alpine-Linux-Migration) - Migration guide and benefits
-- [Memory Optimization](Memory-Optimization) - Resource management
-- [Security](Security) - Best practices and security considerations
-
-### Support & Development
-- [Troubleshooting](Troubleshooting) - Common issues and solutions
-- [Development](Development) - Contributing guidelines
+**DockerDiscordControl (DDC)** is a powerful Discord bot and Web UI that allows you to monitor and control your Docker containers directly from Discord. It gamifies the experience with an evolving "Mech" system that reacts to community support.
 
 ## Key Features
 
-### Discord Integration
-- Modern slash commands for container operations
-- Real-time container status monitoring
-- Channel-based permission control
-- Fast response times with optimized caching
+*   **Docker Control via Discord**: Start, stop, and restart containers using simple buttons or commands.
+*   **Real-time Status**: Get live updates on container status with visual indicators.
+*   **Web Dashboard**: A comprehensive web interface for advanced management, logs, and configuration.
+*   **Mech Evolution System**: A unique gamification layer where a virtual Mech evolves based on donations and community interaction.
+    *   **Dynamic Speed**: The Mech's animation speed changes based on its "Power" level.
+    *   **Visual Progression**: Watch the Mech grow from a scrappy Level 1 robot to a divine Level 11 entity.
+*   **Security First**: Role-based access control, spam protection, and secure authentication.
 
-### Web Interface
-- Responsive configuration interface
-- Secure authentication and session management
-- Live log viewing and monitoring
-- Granular permission management
+## Documentation Sections
 
-### Performance
-- Intelligent caching system
-- **Batch Processing**: Efficient bulk operations
-- **Background Refresh**: Proactive status updates
-- **Resource Optimization**: 36% code reduction with improved performance
+### [Architecture](Architecture.md)
+Understand the technical design, service-oriented architecture, and data flow of DDC.
 
-### Alpine Linux Base
-- 327MB image size
-- Reduced attack surface with minimal packages
-- Enhanced security
-- Supports large deployments
+### [Configuration](Configuration.md)
+Comprehensive guide to environment variables, configuration files, and default values.
 
-### Memory Optimized
-- Low memory footprint (<200MB RAM)
-- Automatic garbage collection
-- Configurable resource limits
-- Memory leak prevention
+### [Web UI Settings](WebUI_Settings.md)
+Detailed explanation of all settings available in the Web Dashboard, including Spam Protection and Advanced Settings.
 
-## Perfect For
+### [Mech System](Mech_System.md)
+Deep dive into the gamification mechanics: Evolution levels, Power decay, and Animation dynamics.
 
-- Homelab management through Discord
-- Remote container administration for teams
-- Development environment control
-- Infrastructure monitoring in Discord servers
-
-## Support
-
-| Issue Type | Resource |
-|------------|----------|
-| Bug Reports | [GitHub Issues](../../issues) |
-| Feature Requests | [GitHub Discussions](../../discussions) |
-| Configuration Problems | [Troubleshooting Guide](Troubleshooting) |
-| Installation Issues | [Installation Guide](Installation-Guide) |
-| Security Questions | [Security Guide](Security) |
-
-## What's New in v1.1.3c
-
-- Python 3.13 compatibility
-- Docker build improvements and caching fixes
-- Bug fixes for channel regeneration and scheduled tasks
-- Documentation cleanup and version clarification
-- Enhanced security and configuration handling
-- Performance improvements for Discord operations
-
-## Recent Updates
-
-- Alpine Linux base for enhanced security
-- Memory optimization with <200MB RAM usage
-- Optimized for large deployments
-- Native Unraid Community Apps support
-- Improved security with reduced vulnerabilities
-- Smaller container images (327MB)
-
-## Community
-
-- Star the project on [GitHub](../../)
-- Report bugs via [Issues](../../issues)
-- Suggest features in [Discussions](../../discussions)
-- Contribute - see [Development Guide](Development)
+### [Security](Security.md)
+Information about authentication, permissions, and security best practices.
 
 ---
-
-Ready to get started? See the [Installation Guide](Installation-Guide).
-
-Homepage: [https://ddc.bot](https://ddc.bot) | License: [MIT](../../blob/main/LICENSE) | Version: 1.1.3c
+*Last updated: November 20, 2025*
