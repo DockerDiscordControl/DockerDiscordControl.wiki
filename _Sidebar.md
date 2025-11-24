@@ -1,21 +1,25 @@
-```markdown
 ## 📚 DDC Documentation
 
 ### Getting Started
-- [🚀 Installation Guide](Installation‐Guide)
-- [🤖 Discord Bot Setup](Discord‐Bot‐Setup)
+- [🏠 Home](Home)
+- [🚀 Installation Guide](Installation-Guide)
+- [🤖 Discord Bot Setup](Discord-Bot-Setup)
 - [⚙️ Configuration](Configuration)
 
-### Features  
-- [📅 Task System](Task‐System)
-- [🚀 Performance](Performance‐and‐Architecture)
+### Core Features
+- [🤖 Mech System](Mech_System)
+- [🎯 Task System](Task-System)
+- [🌐 Web UI Settings](WebUI_Settings)
+
+### Advanced Topics
+- [🏗️ Architecture](Architecture)
+- [⚡ Performance](Performance-and-Architecture)
+- [🔒 Security](Security)
 
 ### Help & Support
 - [🔧 Troubleshooting](Troubleshooting)
-- [🔒 Security](Security)
 - [👩‍💻 Development](Development)
 
 ### Links
-- [📖 Main Repository](https://github.com/DockerDiscordControl/DockerDiscordControl)
+- [📖 GitHub](https://github.com/DockerDiscordControl/DockerDiscordControl)
 - [🌐 Homepage](https://ddc.bot)
-```

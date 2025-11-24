@@ -355,7 +355,7 @@ services:
       - FLASK_DEBUG=1
       - FLASK_ENV=development
     ports:
-      - "8374:8374"
+      - "9374:9374"
 ```
 
 **Debug Commands:**

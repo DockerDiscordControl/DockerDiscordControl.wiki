@@ -353,10 +353,10 @@ echo $?  # Should return 0 for success
 **Test Local Network:**
 ```bash
 # Test if web UI port is accessible
-curl -I http://localhost:8374
+curl -I http://localhost:9374
 
 # Check if port is listening
-netstat -tlnp | grep 8374
+netstat -tlnp | grep 9374
 ```
 
 ## Debug Mode
@@ -365,7 +365,7 @@ Enable debug logging for detailed troubleshooting:
 
 ### Temporary Debug Mode
 
-1. **Access Web UI**: `http://your-server:8374`
+1. **Access Web UI**: `http://your-server:9374`
 2. **Enable Temporary Debug**: Select duration (5-60 minutes)
 3. **Monitor Logs**: Watch detailed debug output
 4. **Auto-Disable**: Debug mode automatically turns off after timeout

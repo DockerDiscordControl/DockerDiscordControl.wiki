@@ -30,4 +30,4 @@ Deep dive into the gamification mechanics: Evolution levels, Power decay, and An
 Information about authentication, permissions, and security best practices.
 
 ---
-*Last updated: November 20, 2025*
+*Last updated: November 24, 2024*

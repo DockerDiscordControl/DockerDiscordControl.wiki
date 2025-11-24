@@ -51,7 +51,7 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
        build: .
        container_name: ddc
        ports:
-         - "8374:8374"
+         - "9374:9374"
        volumes:
          - /var/run/docker.sock:/var/run/docker.sock
          - ./config:/app/config
@@ -101,7 +101,7 @@ volumes:
 **Different Port:**
 ```yaml
 ports:
-  - "9000:8374"  # Access via port 9000
+  - "9000:9374"  # Access via port 9000
 ```
 
 **Resource Limits:**
@@ -124,7 +124,7 @@ docker build -t ddc .
 # Run container
 docker run -d \
   --name ddc \
-  -p 8374:8374 \
+  -p 9374:9374 \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v $(pwd)/config:/app/config \
   -v $(pwd)/logs:/app/logs \
@@ -154,8 +154,8 @@ docker run -d \
    - **Network Type**: `bridge`
 
    **Port Configuration:**
-   - **Container Port**: `8374`
-   - **Host Port**: `8374` (change if port conflicts)
+   - **Container Port**: `9374`
+   - **Host Port**: `9374` (change if port conflicts)
 
    **Volume Mappings:**
    ```
@@ -201,7 +201,7 @@ docker run -d \
      --net='bridge' \
      -e FLASK_SECRET_KEY="$(openssl rand -hex 32)" \
      -e DDC_ADMIN_PASSWORD='your_password' \
-     -p '8374:8374' \
+     -p '9374:9374' \
      -v '/mnt/user/appdata/dockerdiscordcontrol/config':'/app/config':'rw' \
      -v '/mnt/user/appdata/dockerdiscordcontrol/logs':'/app/logs':'rw' \
      -v '/var/run/docker.sock':'/var/run/docker.sock':'rw' \
@@ -227,8 +227,8 @@ docker run -d \
 3. **Configure Container**
    
    **Port Settings:**
-   - Local Port: `8374`
-   - Container Port: `8374`
+   - Local Port: `9374`
+   - Container Port: `9374`
 
    **Volume Settings:**
    ```
@@ -245,7 +245,7 @@ docker run -d \
 
 4. **Start Container**
    - Apply settings and start container
-   - Access via `http://synology-ip:8374`
+   - Access via `http://synology-ip:9374`
 
 ## Environment Variables
 
@@ -262,7 +262,7 @@ docker run -d \
 ## Post-Installation Setup
 
 1. **Access Web UI**
-   - Open browser to `http://your-server-ip:8374`
+   - Open browser to `http://your-server-ip:9374`
    - Login with username `admin` and password `admin` (default)
 
 2. **Initial Configuration**
@@ -319,7 +319,7 @@ docker stop ddc && docker rm ddc
 - **Solution**: Change host port in configuration
   ```yaml
   ports:
-    - "9000:8374"  # Use port 9000 instead
+    - "9000:9374"  # Use port 9000 instead
   ```
 
 ### Docker Socket Access

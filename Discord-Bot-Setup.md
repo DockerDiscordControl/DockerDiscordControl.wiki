@@ -99,7 +99,7 @@ When generating the invite URL, select these permissions:
 
 ## Step 7: Configure DDC
 
-In the DDC Web UI (`http://your-server:8374`):
+In the DDC Web UI (`http://your-server:9374`):
 
 1. **Discord Bot Token**: Paste your bot token
 2. **Guild ID**: Paste your server ID

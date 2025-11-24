@@ -206,7 +206,7 @@ Tasks respect container permissions:
 
 ### Viewing Tasks
 
-1. **Access Web UI**: `http://your-server:8374`
+1. **Access Web UI**: `http://your-server:9374`
 2. **Navigate**: Scroll to "Task Scheduler List" section
 3. **Filter**: Use status filter (Active/Inactive/All)
 4. **Sort**: Tasks are sorted by next execution time
