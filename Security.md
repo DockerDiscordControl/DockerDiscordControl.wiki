@@ -29,7 +29,11 @@ DDC automatically sets security headers on all responses:
     *   `default-src 'self'` - Only load resources from same origin
     *   `script-src 'self' 'unsafe-inline'` - Allow inline scripts (required for UI)
     *   `style-src 'self' 'unsafe-inline'` - Allow inline styles
+    *   `font-src 'self'` - Only load fonts from same origin
     *   `img-src 'self' data: blob: https://cdn.buymeacoffee.com https://*.paypal.com` - Allow images from trusted sources
+    *   `object-src 'none'` - Block plugins and embedded objects
+    *   `base-uri 'self'` - Restrict base URL to prevent injection
+    *   `form-action 'self'` - Forms can only submit to same origin
     *   `frame-ancestors 'none'` - Prevent clickjacking
 *   **X-Content-Type-Options**: `nosniff` - Prevent MIME type sniffing
 *   **X-Frame-Options**: `SAMEORIGIN` - Prevent embedding in frames from other origins

@@ -24,7 +24,7 @@ File permission issues preventing the application from writing to configuration 
 docker exec ddc /app/scripts/fix_permissions.sh
 
 # This script will:
-# - Create missing directories (config/info, config/tasks, config/containers)
+# - Create missing directories (config/info, config/tasks, logs)
 # - Set ownership to container user (99:100 on Unraid)
 # - Set permissions: 755 for directories, 666 for JSON files
 # - Show verification output
@@ -439,10 +439,10 @@ docker logs ddc | grep -i "auth\|login\|password"
 **Log File Locations:**
 ```bash
 # Container log files (inside container)
-/app/logs/bot.log          # Bot-specific logs
-/app/logs/bot_error.log    # Bot errors
-/app/logs/discord.log      # Discord API logs
-/app/logs/webui.log         # Web UI logs
+/app/logs/bot_error.log    # Bot errors (ERROR level)
+/app/logs/discord.log      # Discord API logs (INFO level and above)
+/app/logs/supervisord.log  # Supervisor process manager
+/app/logs/webui.log        # Web UI logs
 
 # Access log files directly
 docker exec ddc cat /app/logs/bot_error.log | tail -50

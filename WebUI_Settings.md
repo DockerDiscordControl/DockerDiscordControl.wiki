@@ -35,7 +35,7 @@ DDC includes a robust spam protection system to prevent abuse of bot buttons and
 
 *   **Enable Spam Protection**: Master switch to turn rate limiting on/off (default: enabled)
 *   **Max Commands/Min**: Maximum commands allowed globally per minute (default: 20)
-*   **Max Buttons/Min**: Maximum button interactions allowed globally per minute (default: 30)
+*   **Max Buttons/Min**: Maximum button interactions allowed globally per minute (default: 35)
 *   **Show Cooldown Messages**: Display cooldown warnings to users (default: enabled)
 *   **Log Violations**: Record spam attempts in action log (default: enabled)
 
