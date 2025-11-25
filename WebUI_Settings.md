@@ -186,15 +186,15 @@ Controls UI limits to maintain performance:
 
 Controls timeout behavior for Docker operations:
 
-*   **Container List Timeout** (default: 15s, env: `DDC_CONTAINER_LIST_TIMEOUT`)
+*   **Container List Timeout** (default: 30s, env: `DDC_CONTAINER_LIST_TIMEOUT`)
     - Timeout for fetching container list
     - Lower for faster failures, higher for slow systems
 
-*   **Fast Stats Timeout** (default: 10s, env: `DDC_FAST_STATS_TIMEOUT`)
+*   **Fast Stats Timeout** (default: 45s, env: `DDC_FAST_STATS_TIMEOUT`)
     - Timeout for quick stat operations
     - Used for status updates
 
-*   **Slow Stats Timeout** (default: 30s, env: `DDC_SLOW_STATS_TIMEOUT`)
+*   **Slow Stats Timeout** (default: 60s, env: `DDC_SLOW_STATS_TIMEOUT`)
     - Timeout for detailed stat operations
     - Used for comprehensive container info
 

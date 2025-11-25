@@ -134,7 +134,7 @@ DDC v2.0 introduces **significant performance improvements** through intelligent
 ├─────────────────────────────────────────────────────────────┤
 │ L2: Docker Status Cache                                    │
 │ Location: services/docker_status/fetch_service.py         │
-│ ├─ Duration: 30-45 seconds (adaptive per operation)       │
+│ ├─ Duration: 30 seconds (default, adaptive 5s-45s range)  │
 │ ├─ Purpose: Reduce Docker API load                        │
 │ ├─ Hit Rate: 95%+                                         │
 │ ├─ Performance: 500ms → 31ms (16x improvement)            │
@@ -196,7 +196,7 @@ class PerformanceProfileService:
         profile = self.get_profile(container_name)
 
         # Calculate timeout based on historical response times
-        # Fast containers: 5-10s, Slow containers: 30-45s
+        # Adaptive range: 5s (fast) to 45s (slow)
         timeout = profile.avg_response_time * self._config.timeout_multiplier
         return max(self._config.min_timeout,
                    min(timeout, self._config.max_timeout))

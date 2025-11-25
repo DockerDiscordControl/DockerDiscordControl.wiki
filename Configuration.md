@@ -114,23 +114,28 @@ Configuration is stored in JSON files in the `/app/config` directory (mounted as
 
 ```
 config/
-├── config.json                    # Main configuration
-├── auth.json                      # Authentication settings
-├── heartbeat.json                 # Heartbeat monitoring
-├── web_ui.json                    # Web UI settings
-├── docker_settings.json           # Docker connection settings
-├── containers/                    # Container configurations
-│   ├── container1.json           # Individual container config
-│   ├── container2.json
+├── config.json                    # Main configuration (consolidated v2.0)
+├── admins.json                    # Admin user management
+├── mech_state.json                # Mech evolution state
+├── server_order.json              # Container display order
+├── tasks.json                     # Scheduled tasks
+├── update_status.json             # Update notification status
+├── containers/                    # Container-specific configurations
+│   ├── {container_name}.json     # Individual container settings
 │   └── ...
-├── channels/                      # Channel configurations
-│   ├── channel1.json             # Individual channel config
-│   ├── channel2.json
+├── channels/                      # Channel-specific permissions
+│   ├── {channel_id}.json         # Individual channel config
 │   └── ...
-├── info/                         # Container info cache
-├── progress/                      # Mech evolution data
-└── tasks/                        # Scheduled tasks
+├── info/                          # Container info cache
+│   ├── {container_name}.json     # Cached container details
+│   └── ...
+├── progress/                      # Mech evolution progress data
+│   └── mech_progress.json
+└── tasks/                         # Scheduled task definitions
+    └── scheduled_tasks.json
 ```
+
+**Note**: In v2.0, settings that were previously in separate files (`auth.json`, `web_ui.json`, `docker_settings.json`) are now consolidated into the main `config.json` file for simplified configuration management.
 
 ### Main Configuration Files
 
@@ -151,31 +156,13 @@ Main system configuration (managed via Web UI):
 - `language`: Bot language (`en`, `de`, `fr`)
 - `timezone`: Timezone string (e.g., `Europe/Berlin`, `America/New_York`)
 - `guild_id`: Discord server (guild) ID
-- `bot_token`: Encrypted Discord bot token
-- `web_ui_password_hash`: Hashed admin password (PBKDF2-SHA256)
+- `bot_token`: Encrypted Discord bot token (Fernet encryption with PBKDF2 key derivation)
+- `web_ui_password_hash`: Hashed admin password (PBKDF2-SHA256 with 600,000 iterations)
+- `docker_socket`: Docker socket path (default: `/var/run/docker.sock`)
+- `spam_protection`: Rate limiting and cooldown settings
+- `advanced_settings`: Cache durations, timeouts, and performance tuning
 
-#### auth.json
-Authentication and session settings:
-
-```json
-{
-  "session_timeout": 3600,
-  "max_login_attempts": 5,
-  "lockout_duration": 300
-}
-```
-
-#### docker_settings.json
-Docker connection and performance settings:
-
-```json
-{
-  "docker_socket_path": "/var/run/docker.sock",
-  "docker_api_timeout": 30,
-  "cache_duration": 30,
-  "batch_size": 3
-}
-```
+**v2.0 Consolidation**: All settings are stored in `config.json`. Previous versions used separate files (`auth.json`, `docker_settings.json`, `web_ui.json`) which are no longer used.
 
 ### Container Configuration
 

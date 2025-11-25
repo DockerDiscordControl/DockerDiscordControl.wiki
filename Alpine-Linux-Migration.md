@@ -388,9 +388,9 @@ Set appropriate limits for Alpine-optimized container:
 
 ```bash
 docker run -d \
-  --memory 200M \
-  --memory-swap 200M \
-  --memory-reservation 120M \
+  --memory 512M \
+  --memory-swap 512M \
+  --memory-reservation 128M \
   --cpus 1.5 \
   # ... rest of configuration
 ```

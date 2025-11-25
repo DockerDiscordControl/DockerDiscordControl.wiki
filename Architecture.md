@@ -86,8 +86,8 @@ DDC v2.0 employs intelligent caching at multiple levels:
 
 *   **L1 - Configuration Cache**: Permanent cache invalidated only on config changes (99% hit rate)
 *   **L2 - Docker Status Cache**: Time-based cache with adaptive timeouts (95% hit rate)
-    *   Default: 30-45 seconds for status queries
-    *   Adaptive timeouts based on container performance profiles
+    *   Default: 30 seconds for status queries
+    *   Adaptive timeouts based on container performance profiles (5s-45s range)
 *   **L3 - Performance Profiles**: Container-specific performance tracking
     *   Learns response times per container
     *   Adjusts timeouts dynamically (5s-45s range)

@@ -435,13 +435,13 @@ python -m pytest --cov=utils --cov-report=html
 **Run Components Separately:**
 ```bash
 # Run web UI only
-python app.py
+python wsgi.py
 
 # Run Discord bot only
 python bot.py
 
 # Run with debug mode
-FLASK_DEBUG=1 python app.py
+FLASK_DEBUG=1 python wsgi.py
 ```
 
 **Debug Configuration:**

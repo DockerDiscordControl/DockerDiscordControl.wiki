@@ -191,7 +191,7 @@ deploy:
   - ~1-2MB memory usage
   - 99% hit rate
 
-- **L2 Docker Status Cache**: 30-45 seconds TTL
+- **L2 Docker Status Cache**: 30 seconds TTL (default)
   - Immutable dataclasses (efficient memory layout)
   - ~3-5MB memory usage for 50 containers
   - 95%+ hit rate
@@ -348,16 +348,16 @@ If the container is killed due to OOM:
 
 ### Image Size
 - **Base image:** Alpine 3.22.2 (~7MB)
-- **Final image:** ~180MB
-- **With all dependencies:** ~200MB total
+- **Final Docker image:** 327MB (on disk)
+- **Compressed image layers:** ~200MB (when pulling from registry)
 
-### Memory Breakdown (Approximate)
+### Memory Breakdown (RAM Usage)
 - Python runtime: ~40MB
 - Discord.py bot: ~60MB
 - Flask web UI: ~30MB
 - Docker Python SDK: ~20MB
 - OS/System: ~30MB
-- **Total:** ~180MB
+- **Total RAM Usage:** ~180MB
 
 ### Optimization Techniques Used
 1. **Stripped binaries** - All .so files stripped with `strip --strip-unneeded`
