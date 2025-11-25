@@ -13,7 +13,7 @@ DockerDiscordControl v2.0 uses **Alpine Linux 3.22.2** for enhanced security, sm
 - **Regular security updates**: Alpine Linux security team provides rapid patches
 
 ### Performance Gains
-- **327MB final image** (vs 410MB Debian) - **20% smaller**
+- **~160MB final image** (vs 410MB Debian) - **60% smaller**
 - **6-9 second startup** (vs 12-15s Debian) - **50% faster**
 - **30-40MB less RAM** usage during runtime (150-180MB vs 190-220MB)
 - **Faster image pulls**: Smaller layers cache better

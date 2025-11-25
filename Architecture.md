@@ -277,7 +277,7 @@ The **PerformanceProfileService** tracks container performance:
     *   Discord notification sent to configured channel
     *   Web UI updates in real-time
     *   Action logged for audit trail
-7.  **Persistence**: State saved to `config/mech_config.json`
+7.  **Persistence**: State saved to `config/mech_state.json`
 
 ### Example 3: Scheduled Task Execution
 

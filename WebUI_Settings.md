@@ -35,7 +35,7 @@ DDC includes a robust spam protection system to prevent abuse of bot buttons and
 
 *   **Enable Spam Protection**: Master switch to turn rate limiting on/off (default: enabled)
 *   **Max Commands/Min**: Maximum commands allowed globally per minute (default: 20)
-*   **Max Buttons/Min**: Maximum button interactions allowed globally per minute (default: 35)
+*   **Max Buttons/Min**: Maximum button interactions allowed globally per minute (default: 35 for new installations, 30 in legacy configs)
 *   **Show Cooldown Messages**: Display cooldown warnings to users (default: enabled)
 *   **Log Violations**: Record spam attempts in action log (default: enabled)
 
@@ -134,8 +134,9 @@ Automatic container status updates that run in the background:
 
 Task scheduler performance and execution controls:
 
-*   **Scheduler Check Interval** (default: 120s, env: `DDC_SCHEDULER_CHECK_INTERVAL`)
+*   **Scheduler Check Interval** (default: 60s in code, 120s in Web UI display, env: `DDC_SCHEDULER_CHECK_INTERVAL`)
     - How often scheduler checks for due tasks
+    - Code default is 60s, but Web UI shows 120s for user convenience
     - Lower values = more precise scheduling, higher CPU usage
 
 *   **Max Concurrent Tasks** (default: 3, env: `DDC_MAX_CONCURRENT_TASKS`)
@@ -186,16 +187,19 @@ Controls UI limits to maintain performance:
 
 Controls timeout behavior for Docker operations:
 
-*   **Container List Timeout** (default: 30s, env: `DDC_CONTAINER_LIST_TIMEOUT`)
+*   **Container List Timeout** (default: 30s in code, 15s in Web UI display, env: `DDC_CONTAINER_LIST_TIMEOUT`)
     - Timeout for fetching container list
+    - Code uses 30s (increased from 15s), Web UI displays legacy 15s default
     - Lower for faster failures, higher for slow systems
 
-*   **Fast Stats Timeout** (default: 45s, env: `DDC_FAST_STATS_TIMEOUT`)
+*   **Fast Stats Timeout** (default: 45s in code, 10s in Web UI display, env: `DDC_FAST_STATS_TIMEOUT`)
     - Timeout for quick stat operations
+    - Code uses 45s (increased from 10s due to slower Docker daemons), Web UI displays legacy 10s
     - Used for status updates
 
-*   **Slow Stats Timeout** (default: 60s, env: `DDC_SLOW_STATS_TIMEOUT`)
+*   **Slow Stats Timeout** (default: 60s in code, 30s in Web UI display, env: `DDC_SLOW_STATS_TIMEOUT`)
     - Timeout for detailed stat operations
+    - Code uses 60s, Web UI displays legacy 30s default
     - Used for comprehensive container info
 
 ## Container Configuration

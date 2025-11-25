@@ -239,13 +239,14 @@ docker exec -it ddc python /app/scripts/reset_password.py
 # Stop container
 docker stop ddc
 
-# Delete web config to reset
-rm config/web_config.json
+# v2.0: Reset admin password via environment variable
+# Edit docker-compose.yml or container config to set:
+# DDC_ADMIN_PASSWORD=your_new_password
 
 # Start container
 docker start ddc
 
-# Use first-time setup process
+# Or use the Web UI /setup page to reconfigure
 ```
 
 **Rate Limiting:**
@@ -472,8 +473,8 @@ docker inspect ddc
 # Check config file permissions
 docker exec ddc ls -la /app/config/
 
-# Check if files are readable
-docker exec ddc cat /app/config/bot_config.json
+# Check if config file is readable (v2.0 uses consolidated config.json)
+docker exec ddc cat /app/config/config.json
 
 # Check available disk space
 docker exec ddc df -h
@@ -611,10 +612,11 @@ If DDC is completely broken:
 3. **Reset Configuration:**
    ```bash
    # Option 1: Remove only main config (keeps containers/tasks)
-   rm config/config.json config/web_config.json
+   # v2.0 consolidated: only config.json needed
+   rm config/config.json
 
    # Option 2: Complete reset (removes everything)
-   rm -rf config/*.json config/containers config/tasks config/info
+   rm -rf config/*.json config/containers config/channels config/tasks config/info
    ```
 
 4. **Start Fresh:**

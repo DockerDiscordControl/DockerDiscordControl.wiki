@@ -14,7 +14,7 @@ DDC v2.0 introduces **significant performance improvements** through intelligent
 - **Memory Footprint**: <200MB RAM usage (150-180MB typical)
 - **Cache Hit Rate**: 95%+ for Docker status queries
 - **Startup Time**: 6-9 seconds (Alpine optimized)
-- **Image Size**: 327MB (20% smaller than Debian)
+- **Image Size**: ~160MB (60% smaller than Debian)
 
 ### Benchmark Comparison
 

@@ -211,7 +211,7 @@ Tasks respect container permissions:
 ### Performance Settings
 
 Task execution is optimized to prevent system overload:
-- **Check Interval**: Default 60 seconds (configurable via `DDC_SCHEDULER_CHECK_INTERVAL`)
+- **Check Interval**: Default 60 seconds in code (Web UI displays 120s, configurable via `DDC_SCHEDULER_CHECK_INTERVAL`)
 - **Max Concurrent Tasks**: Default 3 simultaneous executions (configurable via `DDC_MAX_CONCURRENT_TASKS`)
 - **Batch Processing**: Tasks processed in batches of 5 (configurable via `DDC_TASK_BATCH_SIZE`)
 

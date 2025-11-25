@@ -14,7 +14,7 @@ DockerDiscordControl v2.0 is designed to be memory-efficient, running on less th
 **Comparison with Other Solutions:**
 - **Portainer**: 200-300MB RAM, 400MB+ image
 - **Generic Discord bots**: 100-150MB RAM (but fewer features)
-- **DDC v2.0**: 150-180MB RAM with full feature set
+- **DDC v2.0**: 150-180MB RAM, ~160MB image with full feature set
 
 ## Built-in Optimizations
 
@@ -348,8 +348,8 @@ If the container is killed due to OOM:
 
 ### Image Size
 - **Base image:** Alpine 3.22.2 (~7MB)
-- **Final Docker image:** 327MB (on disk)
-- **Compressed image layers:** ~200MB (when pulling from registry)
+- **Final Docker image:** ~160MB (on disk)
+- **Compressed image layers:** ~120MB (when pulling from registry)
 
 ### Memory Breakdown (RAM Usage)
 - Python runtime: ~40MB

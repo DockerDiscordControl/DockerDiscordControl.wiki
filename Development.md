@@ -157,12 +157,18 @@ DockerDiscordControl/
 │   ├── observability.py        # Logging and monitoring
 │   └── (legacy utilities)      # Being migrated to services/
 ├── config/                       # Configuration files (JSON)
-│   ├── config.json             # Main configuration
-│   ├── containers.json         # Container definitions
-│   ├── mech_config.json        # Mech state
-│   ├── donation_config.json    # Donation settings
-│   ├── info/                   # Container info files
-│   └── tasks/                  # Scheduled tasks
+│   ├── config.json             # Main configuration (consolidated v2.0)
+│   ├── admins.json             # Admin user management
+│   ├── mech_state.json         # Mech evolution state
+│   ├── server_order.json       # Container display order
+│   ├── tasks.json              # Scheduled tasks
+│   ├── update_status.json      # Update notification status
+│   ├── containers/             # Container-specific configurations
+│   │   └── {container_name}.json
+│   ├── channels/               # Channel-specific permissions
+│   ├── info/                   # Container info cache
+│   ├── progress/               # Mech evolution progress data
+│   └── tasks/                  # Scheduled task definitions
 ├── tests/                        # Comprehensive test suite
 │   ├── unit/                   # Unit tests
 │   │   ├── cogs/               # Cog tests
@@ -395,25 +401,25 @@ tests/
 ```python
 import unittest
 from unittest.mock import patch, MagicMock
-from utils.docker_utils import get_container_status
+from services.docker_service.docker_utils import docker_action
 
 class TestDockerUtils(unittest.TestCase):
-    
-    @patch('utils.docker_utils.docker.from_env')
-    def test_get_container_status(self, mock_docker):
+
+    @patch('services.docker_service.docker_utils.docker.from_env')
+    def test_docker_action(self, mock_docker):
         # Setup mock
         mock_client = MagicMock()
         mock_docker.return_value = mock_client
         mock_container = MagicMock()
         mock_container.status = 'running'
         mock_client.containers.get.return_value = mock_container
-        
+
         # Test
-        status = get_container_status('test_container')
-        
+        result = docker_action('test_container', 'start')
+
         # Assert
-        self.assertEqual(status, 'running')
-        mock_client.containers.get.assert_called_once_with('test_container')
+        self.assertTrue(result)
+        mock_container.start.assert_called_once()
 ```
 
 **Running Tests:**
