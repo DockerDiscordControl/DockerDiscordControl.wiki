@@ -42,8 +42,8 @@ All settings available in the Web Dashboard, including spam protection configura
 ### [Mech System](Mech_System)
 The gamification system: 11 evolution levels, power decay per day, premium keys, animated WebP graphics, and the donation workflow.
 
-### [Auto-Action System](Auto-Action-System)
-Setting up automatic container actions triggered by Discord messages: keyword matching, fuzzy search, regex patterns, cooldowns, and protected containers.
+### [Web UI Settings](WebUI_Settings) — Auto-Action System
+The Web UI Settings page documents the Auto-Action System (AAS) for automatic container actions triggered by Discord messages: keyword matching, fuzzy search, regex patterns, cooldowns, and protected containers.
 
 ### [Task System](Task-System)
 Scheduling container operations (Once, Daily, Weekly, Monthly, Yearly) via Discord button interactions or the Web UI.

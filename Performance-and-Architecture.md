@@ -1,749 +1,254 @@
-# Performance and Architecture Guide
+# Performance and Architecture
 
-This guide covers DDC v2.0's performance optimizations and architectural improvements.
+This page documents DDC's architecture and performance characteristics as implemented in the current codebase (v2.1.x, `develop` branch).
 
-## v2.0 Performance Revolution
+## Process Model
 
-### Performance Improvements Overview
+DDC runs as a **single process** with two components sharing the same Python interpreter:
 
-DDC v2.0 introduces **significant performance improvements** through intelligent caching, adaptive timeouts, and optimized service architecture.
+- **Web UI**: Flask 3.1.3 served by Waitress 3.0.2 on port 9374, running in a daemon thread with 4 worker threads.
+- **Discord Bot**: py-cord 2.6.1 running in the main thread, handling signals (SIGINT/SIGTERM).
 
-**Key Metrics:**
-- **Docker Status Cache**: 16x faster (500ms → 31ms average query time)
-- **Container Processing**: 7x faster through async optimization
-- **Memory Footprint**: <200MB RAM usage (150-180MB typical)
-- **Cache Hit Rate**: 95%+ for Docker status queries
-- **Startup Time**: 6-9 seconds (Alpine optimized)
-- **Image Size**: ~160MB (60% smaller than Debian)
+The entry point is `run.py`. The web server thread is started first as a daemon, then the bot takes over the main thread. If the bot exits, the daemon thread is automatically killed.
 
-### Benchmark Comparison
+**Source**: `run.py` lines 27-77.
 
-| Operation | v1.x | v2.0 | Improvement |
-|-----------|------|------|-------------|
-| Docker Status Query | 500ms | 31ms | **16x faster** |
-| Container Start/Stop | 2-3s | 0.5-1s | **3-6x faster** |
-| Configuration Load | 100ms | 10-20ms | **5-10x faster** |
-| Bulk Operations (10 containers) | 20-30s | 5-8s | **3-4x faster** |
-| Discord Command Response | 1-2s | 200-500ms | **3-5x faster** |
-| Bot Startup Time | 12-15s | 6-9s | **2x faster** |
-
-## Architecture Overview
-
-### System Architecture (v2.0)
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     DDC v2.0 Architecture                         │
-├─────────────────────────────────────────────────────────────────┤
-│  Presentation Layer                                             │
-│  ┌──────────────────┐          ┌──────────────────┐           │
-│  │  Discord Bot     │          │  Web UI (Flask)   │           │
-│  │  py-cord 2.6.1   │          │  Flask 3.1.1      │           │
-│  │  ├ Slash Commands│          │  ├ Blueprints     │           │
-│  │  ├ UI Components │          │  ├ REST API       │           │
-│  │  ├ Event Handlers│          │  ├ Templates      │           │
-│  │  └ i18n (de/fr/en)│         │  └ Static Assets  │           │
-│  └────────┬─────────┘          └────────┬─────────┘           │
-│           └──────────┬──────────────────┘                      │
-├─────────────────────────────────────────────────────────────────┤
-│  Service Layer (Service-First Architecture)                    │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐        │
-│  │Config Service│  │Docker Service│  │Mech Service  │        │
-│  │• Caching     │  │• Status Cache│  │• Evolution   │        │
-│  │• Validation  │  │• Performance │  │• Animations  │        │
-│  │• Encryption  │  │• Profiling   │  │• Donations   │        │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘        │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐        │
-│  │Infrastructure│  │Scheduler     │  │Discord       │        │
-│  │• Events      │  │• APScheduler │  │• Embeds      │        │
-│  │• Spam Guard  │  │• Tasks       │  │• Cache       │        │
-│  │• Logging     │  │• Persistence │  │• Conditional │        │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘        │
-├─────────────────────────────────────────────────────────────────┤
-│  Performance Layer (v2.0 Enhancements)                         │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐        │
-│  │Multi-Layer   │  │Adaptive      │  │Performance   │        │
-│  │Caching       │  │Timeouts      │  │Profiling     │        │
-│  │• L1: Config  │  │• Per-Container│ │• Response    │        │
-│  │• L2: Status  │  │• 5s-45s Range│  │• Classification│       │
-│  │• L3: Profile │  │• Learning    │  │• Statistics  │        │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘        │
-├─────────────────────────────────────────────────────────────────┤
-│  Integration Layer                                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐        │
-│  │Docker Engine │  │File System   │  │External APIs │        │
-│  │• Socket API  │  │• JSON Config │  │• Discord     │        │
-│  │• docker-py   │  │• Logs        │  │• Ko-fi       │        │
-│  │• 7.1.0       │  │• Cache       │  │• Webhooks    │        │
-│  └──────────────┘  └──────────────┘  └──────────────┘        │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Component Architecture
-
-**Core Components:**
-
-1. **Discord Bot (bot.py)**
-   - Event-driven architecture with py-cord 2.6.1
-   - Full async/await implementation
-   - Modular startup system (app/bot/startup_steps/)
-   - Multi-language support (German, French, English)
-   - Performance monitoring and profiling
-
-2. **Web UI (Flask 3.1.1)**
-   - Blueprint-based organization (app/blueprints/)
-   - Factory pattern (app/web/app_factory.py)
-   - Flask-HTTPAuth 4.8.0 for authentication
-   - Gunicorn 23.0.0 + gevent 24.11.1 for production
-   - Template inheritance with Jinja2
-
-3. **Service Layer (Service-First)**
-   - Domain-driven design (services/ directory)
-   - Singleton pattern for resource management
-   - Immutable dataclasses for type safety
-   - ServiceResult pattern for error handling
-   - Event-driven communication via EventManager
-
-4. **Performance System**
-   - Multi-layer caching (Config, Status, Performance Profiles)
-   - Adaptive timeouts (5s-45s per container)
-   - Performance profiling and learning
-   - Efficient async operations
-
-5. **Configuration System**
-   - Unified ConfigService (services/config/)
-   - Thread-safe caching with invalidation
-   - Token encryption support (cryptography>=45.0.5)
-   - Validation and migration services
-   - JSON-based persistence
-
-## Intelligent Caching System
-
-### Multi-Layer Cache Architecture (v2.0)
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Cache Hierarchy (v2.0)                  │
-├─────────────────────────────────────────────────────────────┤
-│ L1: Configuration Cache                                    │
-│ Location: services/config/config_cache_service.py         │
-│ ├─ Duration: Permanent (until config file modification)   │
-│ ├─ Purpose: Eliminate repeated JSON parsing               │
-│ ├─ Hit Rate: 99%                                          │
-│ └─ Thread-Safe: Yes (threading.Lock)                      │
-├─────────────────────────────────────────────────────────────┤
-│ L2: Docker Status Cache                                    │
-│ Location: services/docker_status/fetch_service.py         │
-│ ├─ Duration: 30 seconds (default, adaptive 5s-45s range)  │
-│ ├─ Purpose: Reduce Docker API load                        │
-│ ├─ Hit Rate: 95%+                                         │
-│ ├─ Performance: 500ms → 31ms (16x improvement)            │
-│ └─ Invalidation: On container state change                │
-├─────────────────────────────────────────────────────────────┤
-│ L3: Performance Profile Cache                              │
-│ Location: services/docker_status/performance_service.py   │
-│ ├─ Duration: Learning (tracks last 20 operations)         │
-│ ├─ Purpose: Adaptive timeout calculation                  │
-│ ├─ Range: 5s-45s per container                           │
-│ ├─ Classification: Fast/Slow containers                   │
-│ └─ Benefits: Optimizes batch processing order             │
-├─────────────────────────────────────────────────────────────┤
-│ L4: Discord UI Cache                                       │
-│ Location: services/discord/conditional_update_cache.py    │
-│ ├─ Duration: Message-based (until content changes)        │
-│ ├─ Purpose: Prevent unnecessary Discord API calls         │
-│ ├─ Hit Rate: 90%+                                         │
-│ └─ Benefit: Reduces rate limit pressure                   │
-└─────────────────────────────────────────────────────────────┘
-```
-
-### Cache Implementation Details
-
-**L1: Configuration Cache**
 ```python
-# services/config/config_cache_service.py
-class ConfigCacheService:
-    def get_cached_config(self, cache_key: str, config_dir: Path):
-        with self._cache_lock:  # Thread-safe
-            current_time = os.path.getmtime(config_dir)
-            if (cache_key in self._config_cache and
-                self._cache_timestamps.get(cache_key, 0) >= current_time):
-                return self._config_cache[cache_key].copy()
-            return None
+# Simplified from run.py
+web_thread = threading.Thread(target=start_web_server, daemon=True, name="Web-UI")
+web_thread.start()
+run_bot()  # Main thread - py-cord handles signals here
 ```
 
-**L2: Docker Status Cache (16x Performance Boost)**
+Waitress configuration (from `run.py`):
 ```python
-# services/docker_status/fetch_service.py
-# Average query time: 500ms → 31ms
-def get_container_status(container_name: str, use_cache: bool = True):
-    if use_cache:
-        cached = _status_cache.get(container_name)
-        if cached and not cached.is_expired():
-            return cached  # Returns in ~31ms
-
-    # Fetch from Docker API (~500ms)
-    status = _fetch_from_docker(container_name)
-    _status_cache.set(container_name, status)
-    return status
+serve(app, host="0.0.0.0", port=9374, threads=4, ident="DDC-Web", _quiet=True)
 ```
 
-**L3: Performance Profiling (Adaptive Timeouts)**
+## Key Dependencies
+
+Versions from `requirements.prod.txt`:
+
+| Package | Version | Role |
+|---------|---------|------|
+| Flask | 3.1.3 | Web framework |
+| Waitress | 3.0.2 | Production WSGI server |
+| py-cord | 2.6.1 | Discord bot framework |
+| docker (docker-py) | 7.1.0 | Docker Engine API client |
+| cryptography | >=46.0.5 | Token encryption |
+| APScheduler | 3.11.2 | Task scheduling |
+| cachetools | 5.3.2 | LRU cache for animations |
+| gevent | 25.5.1 | Async container lifecycle management |
+| Flask-HTTPAuth | 4.8.0 | Web panel authentication |
+| Pillow | >=12.1.1 | Mech animation image processing |
+| flask-limiter | >=3.5.0 | Rate limiting |
+
+## Architecture Layers
+
+### Presentation Layer
+
+Two user-facing interfaces share the same service layer:
+
+- **Discord Bot** (`bot.py`, `cogs/`): Slash commands, UI components (buttons/views), event handlers, multi-language support (de/fr/en).
+- **Web UI** (`app/`): Flask blueprints, factory pattern via `app/web_ui.py` (`create_app()`), Jinja2 templates, REST API endpoints.
+
+### Service Layer
+
+DDC uses a "Service First" architecture with domain-driven design. Services live under `services/` and follow these patterns:
+
+- **Singleton instances** via `get_*_service()` factory functions.
+- **Frozen dataclasses** for Request/Result objects (type safety, immutability).
+- **ServiceResult pattern** for consistent error handling across services.
+- **Event-driven communication** via `EventManager` (`services/infrastructure/event_manager.py`).
+
+Key service domains:
+- `services/config/` -- Configuration loading, caching, validation, token encryption.
+- `services/docker_service/` -- Docker client pooling, status fetching.
+- `services/docker_status/` -- Performance profiling, adaptive timeouts.
+- `services/discord/` -- Conditional update cache, embed management.
+- `services/mech/` -- Mech evolution system, animation caching.
+- `services/infrastructure/` -- Container status, event manager.
+- `services/status/` -- Status cache pass-through to ContainerStatusService.
+- `services/donation/` -- Ko-fi donation management.
+- `services/web/` -- Web panel page services.
+
+### Integration Layer
+
+- **Docker Engine**: Accessed via docker-py 7.1.0 through a Unix socket (`/var/run/docker.sock`). No Docker CLI dependency in the container.
+- **Discord API**: Via py-cord 2.6.1.
+- **File System**: JSON config files in `/app/config/`.
+
+## Caching Architecture
+
+DDC uses a multi-layer caching strategy. Each layer addresses a different data access pattern.
+
+### L1: Configuration Cache
+
+**File**: `services/config/config_cache_service.py`
+
+Caches parsed JSON configuration in memory. Invalidation is based on the filesystem modification time of the config directory -- if the config file hasn't been modified, the cached copy is returned.
+
+- **Thread safety**: `threading.Lock`
+- **Invalidation**: On config directory `mtime` change
+- **Token caching**: Decrypted tokens are cached by SHA-256 hash of (encrypted_token + password_hash)
+
+### L2: Docker Status Cache
+
+**File**: `services/infrastructure/container_status_service.py`, `services/docker_service/status_cache_runtime.py`
+
+Two cooperating components:
+
+1. **ContainerStatusService**: Maintains a TTL-based cache of raw Docker data and formatted status tuples. Default TTL is 30 seconds, configurable via `DDC_DOCKER_CACHE_DURATION`.
+
+2. **DockerStatusCacheRuntime**: A thread-safe snapshot container (`threading.RLock`) that the Discord cog publishes to. Other modules read from this snapshot without importing the heavy cog. Uses `copy.deepcopy` for safe cross-thread access.
+
+### L3: Performance Profile Cache
+
+**File**: `services/docker_status/performance_service.py`
+
+Tracks per-container response times in a sliding window (last 20 measurements) and calculates adaptive timeouts.
+
+- **Timeout range**: 5,000ms (min) to 45,000ms (max)
+- **Default timeout**: 30,000ms for unknown containers
+- **Classification**: Containers with avg response > 8,000ms are classified as "slow"
+- **Timeout formula**: `max(avg * 2.0, worst * 1.5, 5000)`, capped at max_timeout. Containers with < 80% success rate get an additional 1.5x multiplier.
+
+Configuration defaults (from `PerformanceConfig` dataclass in `services/docker_status/models.py`):
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `min_timeout` | 5,000ms | Minimum adaptive timeout |
+| `max_timeout` | 45,000ms | Maximum adaptive timeout |
+| `default_timeout` | 30,000ms | Timeout for new containers |
+| `slow_threshold` | 8,000ms | Threshold for "slow" classification |
+| `history_window` | 20 | Sliding window size |
+| `timeout_multiplier` | 2.0 | Base multiplier for avg response time |
+
+### L4: Discord Conditional Update Cache
+
+**File**: `services/discord/conditional_update_cache_service.py`
+
+Tracks the last content sent per `channel_id:display_name` key. If content hasn't changed, the Discord API call is skipped entirely. Logs statistics every 50 skipped updates. Automatic cleanup triggers every 100 operations when cache exceeds 50 entries, keeping the 25 most recent.
+
+### L5: Discord UI Performance Caches
+
+**File**: `cogs/control_ui.py`
+
+Module-level caches for hot-path UI operations:
+
+- `_timestamp_format_cache` -- Formatted timezone strings (max 100 entries, evicts oldest 20).
+- `_permission_cache` -- Channel permission lookups (max 50 entries, evicts oldest 10).
+- `_view_cache` -- Discord view objects.
+- `_translation_cache` -- Translations (LRU via `OrderedDict`).
+- `_box_element_cache` -- Box elements (LRU via `OrderedDict`).
+
+All caches are cleared every 5 minutes by `performance_cache_clear_loop` in `cogs/docker_control.py` (a `@tasks.loop(minutes=5)` task).
+
+## Docker Client Pool
+
+**File**: `services/docker_service/docker_client_pool.py`
+
+The `DockerClientService` manages a pool of `docker.DockerClient` connections with queue-based access:
+
+- **Max connections**: 3 (default).
+- **Fast path**: Immediate acquisition from pool with async lock -- reuses existing clients, pings to verify liveness.
+- **Slow path**: If pool is full, requests are queued. An event-driven processor (`asyncio.Event`) serves queued requests as clients become available. No busy-waiting.
+- **Queue timeout**: `max(90s, operation_timeout * 3)`.
+- **Connection creation**: Reads `docker_socket_path` from `docker_config.json`, falls back to `docker.from_env()`.
+- **Stale connection cleanup**: Every 60 seconds, dead connections are pinged and discarded.
+- **Statistics tracking**: Total requests, timeouts, average wait time, max queue depth.
+
+Request/Result pattern:
 ```python
-# services/docker_status/performance_service.py
-class PerformanceProfileService:
-    def calculate_timeout(self, container_name: str) -> int:
-        profile = self.get_profile(container_name)
-
-        # Calculate timeout based on historical response times
-        # Adaptive range: 5s (fast) to 45s (slow)
-        timeout = profile.avg_response_time * self._config.timeout_multiplier
-        return max(self._config.min_timeout,
-                   min(timeout, self._config.max_timeout))
+# Frozen dataclasses for type-safe API
+DockerClientRequest(operation='stats', container_name='nginx', timeout_seconds=30.0)
+DockerClientResult(success=True, client=..., queue_wait_time_ms=0.0, connection_time_ms=12.3)
 ```
 
-### Highly Performance Discord UI Optimizations (Latest)
+## Animation Cache
 
-**Optimized Toggle-Button Performance (v2.0+):**
-DDC v2.0 introduces  Discord UI optimizations with **85-90% performance improvements** for toggle operations.
+**File**: `services/mech/animation_cache_service.py`
 
-**Performance Metrics:**
-| Operation | Before | After | Improvement |
-|-----------|--------|-------|-------------|
-| Toggle Button Click | 200-500ms | 15-50ms | **85-90% faster** |
-| Timestamp Formatting | 50-100ms | <1ms | **95% faster** |
-| Permission Checks | 20-50ms | <1ms | **90% faster** |
-| View Creation | 30-80ms | <5ms | **85% faster** |
+The `AnimationCacheService` pre-generates mech animations at 100% speed and stores them as WebP files on disk (`cached_animations/` directory). Speed adjustments are done by modifying frame durations at runtime rather than re-rendering frames.
 
-**Implementation Details:**
-```python
-# Highly Fast Timestamp Caching
-_timestamp_format_cache = {}  # Global cache for formatted timestamps
+Key optimizations:
+- **Speed quantization**: Speeds are rounded to 5% buckets (5, 10, 15, ..., 100), reducing unique cache entries by ~80%.
+- **LRU RAM cache**: Only the 4 most recently used animations are kept in memory (`cachetools.LRUCache(maxsize=4)`).
+- **Cache-only in Docker**: The production container only includes pre-built `cached_animations/` -- no source PNG frames are shipped.
+- **Resolution tiers**: "small" and "big" variants.
 
-def _get_cached_formatted_timestamp(timestamp: datetime, timezone_str: str, fmt: str = "%H:%M:%S") -> str:
-    cache_key = f"{int(timestamp.timestamp())}_{timezone_str}_{fmt}"
-    
-    if cache_key not in _timestamp_format_cache:
-        _timestamp_format_cache[cache_key] = format_datetime_with_timezone(timestamp, timezone_str, fmt)
-        
-        # Automatic cache cleanup (prevent memory growth)
-        if len(_timestamp_format_cache) > 100:
-            keys_to_remove = list(_timestamp_format_cache.keys())[:20]
-            for key in keys_to_remove:
-                del _timestamp_format_cache[key]
-    
-    return _timestamp_format_cache[cache_key]
+## Docker Image Optimization
 
-# Highly Fast Permission Caching  
-_permission_cache = {}  # Global cache for channel permissions
+**File**: `Dockerfile`
 
-def _get_cached_channel_permission(channel_id: int, permission_key: str, current_config: dict) -> bool:
-    config_timestamp = current_config.get('_cache_timestamp', 0)
-    cache_key = f"{channel_id}_{permission_key}_{config_timestamp}"
-    
-    if cache_key not in _permission_cache:
-        _permission_cache[cache_key] = _channel_has_permission(channel_id, permission_key, current_config)
-        
-        # Automatic cache size management
-        if len(_permission_cache) > 50:
-            keys_to_remove = list(_permission_cache.keys())[:10]
-            for key in keys_to_remove:
-                del _permission_cache[key]
-    
-    return _permission_cache[cache_key]
+DDC uses a multi-stage build on **Alpine 3.23.3**:
+
+### Build Stage
+
+1. Installs build-time dependencies (gcc, musl-dev, libffi-dev, openssl-dev, jpeg-dev, zlib-dev).
+2. Creates a virtualenv with all Python packages.
+3. Strips pip/setuptools/wheel from the venv.
+4. Strips `.so` binaries with `--strip-unneeded`.
+5. Removes `.pyc`, `__pycache__`, test directories, `.egg-info`.
+6. Extracts cleaned `site-packages` to `/runtime/site-packages`.
+
+### Production Stage
+
+1. Installs only runtime dependencies: `python3`, `ca-certificates`, `jpeg`, `zlib`, `tzdata`, `su-exec`, `expat`.
+2. Copies cleaned `site-packages` from builder to `/opt/runtime/site-packages`.
+3. Strips the CPython standard library: removes `test`, `ensurepip`, `idlelib`, `tkinter`, `turtledemo`, `lib2to3`, `pydoc_data`, `unittest`, `distutils`, `xmlrpc`, and test subdirectories.
+4. Strips the Python interpreter binary and `lib-dynload/*.so` files.
+5. Removes `wget` (CVE mitigation).
+6. Runs as a dedicated `ddc` user (UID 1000) in the `docker` group. Entrypoint starts as root to fix volume permissions, then drops privileges.
+
+Environment variables set in the image:
+```
+PYTHONPATH="/app:/opt/runtime/site-packages"
+PYTHONDONTWRITEBYTECODE=1
+PYTHONUNBUFFERED=1
+PYTHONOPTIMIZE=1
 ```
 
-**Automatic Cache Management:**
-```python
-# Performance Cache Clear Loop (runs every 5 minutes)
-@tasks.loop(minutes=5)
-async def performance_cache_clear_loop(self):
-    """Clears performance caches every 5 minutes to prevent memory buildup."""
-    try:
-        # Clear Discord UI performance caches
-        from .control_ui import _clear_caches
-        _clear_caches()
-        
-        # Clear embed translation/box element caches if oversized
-        if hasattr(self, '_embed_cache'):
-            if len(self._embed_cache.get('translated_terms', {})) > 100:
-                self._embed_cache['translated_terms'].clear()
-            if len(self._embed_cache.get('box_elements', {})) > 100:
-                self._embed_cache['box_elements'].clear()
-                
-        logger.debug("Performance cache clear completed")
-    except Exception as e:
-        logger.error(f"Error in performance_cache_clear_loop: {e}")
-```
+## Configurable Performance Settings
 
-**Benefits:**
-- **Instant UI Response**: Toggle buttons respond in 15-50ms instead of 200-500ms
-- **Memory Efficient**: Automatic cache cleanup prevents memory leaks
-- **CPU Optimized**: 95% reduction in expensive timezone/permission operations
-- **User Experience**: Near-instantaneous Discord interface interactions
+These environment variables can be set in the Web UI's Advanced Settings or via Docker environment:
 
-### Cache Configuration
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_DOCKER_CACHE_DURATION` | `30` | Docker status cache TTL in seconds |
+| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | Seconds between background status refreshes |
+| `DDC_BACKGROUND_REFRESH_LIMIT` | `50` | Max containers per background refresh |
+| `DDC_BACKGROUND_REFRESH_TIMEOUT` | `30` | Timeout for background refresh operations |
 
-**Environment Variables:**
-```bash
-# Core cache settings
-DDC_DOCKER_CACHE_DURATION=75          # Docker status cache TTL
-DDC_TOGGLE_CACHE_DURATION=150         # Action cooldown cache TTL
-DDC_BACKGROUND_REFRESH_INTERVAL=30    # Background refresh interval
-
-# Performance tuning
-DDC_BATCH_SIZE=3                      # Operations per batch
-DDC_RATE_LIMIT_DELAY=0.1             # Delay between operations
-
-# Debug and monitoring
-DDC_PERFORMANCE_MONITORING=true       # Enable performance metrics
-DDC_CACHE_STATISTICS=true            # Track cache hit rates
-```
-
-**Cache Implementation:**
-```python
-class IntelligentCache:
-    def __init__(self, ttl: int = 75):
-        self.cache = {}
-        self.timestamps = {}
-        self.ttl = ttl
-        self.hits = 0
-        self.misses = 0
-    
-    def get(self, key: str) -> Optional[Any]:
-        if key in self.cache:
-            if time.time() - self.timestamps[key] < self.ttl:
-                self.hits += 1
-                return self.cache[key]
-            else:
-                # Expired
-                del self.cache[key]
-                del self.timestamps[key]
-        
-        self.misses += 1
-        return None
-    
-    def set(self, key: str, value: Any) -> None:
-        self.cache[key] = value
-        self.timestamps[key] = time.time()
-    
-    def stats(self) -> Dict[str, float]:
-        total = self.hits + self.misses
-        hit_rate = (self.hits / total * 100) if total > 0 else 0
-        return {
-            'hit_rate': hit_rate,
-            'total_requests': total,
-            'cache_size': len(self.cache)
-        }
-```
-
-## Batch Processing Engine
-
-### Batch Operation Framework
-
-**Docker Operations Batching:**
-```python
-async def process_containers_batch(containers: List[str], operation: str):
-    """Process containers in optimized batches."""
-    
-    batch_size = int(os.getenv('DDC_BATCH_SIZE', 3))
-    delay = float(os.getenv('DDC_RATE_LIMIT_DELAY', 0.1))
-    
-    for batch in chunked(containers, batch_size):
-        # Process batch concurrently
-        tasks = []
-        for container in batch:
-            task = asyncio.create_task(
-                process_single_container(container, operation)
-            )
-            tasks.append(task)
-        
-        # Wait for batch completion
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        
-        # Process results and handle errors
-        for container, result in zip(batch, results):
-            if isinstance(result, Exception):
-                logger.error(f"Batch operation failed for {container}: {result}")
-            else:
-                logger.debug(f"Batch operation succeeded for {container}")
-        
-        # Rate limiting between batches
-        if len(containers) > batch_size:
-            await asyncio.sleep(delay)
-```
-
-**Message Update Batching:**
-```python
-class MessageUpdateBatcher:
-    def __init__(self, batch_size: int = 5, flush_interval: float = 1.0):
-        self.batch_size = batch_size
-        self.flush_interval = flush_interval
-        self.pending_updates = []
-        self.last_flush = time.time()
-    
-    async def add_update(self, message: discord.Message, content: str):
-        """Add message update to batch."""
-        self.pending_updates.append((message, content))
-        
-        # Auto-flush if batch is full or interval exceeded
-        if (len(self.pending_updates) >= self.batch_size or 
-            time.time() - self.last_flush > self.flush_interval):
-            await self.flush()
-    
-    async def flush(self):
-        """Process all pending message updates."""
-        if not self.pending_updates:
-            return
-        
-        batch = self.pending_updates.copy()
-        self.pending_updates.clear()
-        self.last_flush = time.time()
-        
-        # Process updates concurrently with rate limiting
-        tasks = []
-        for message, content in batch:
-            task = asyncio.create_task(
-                self._update_message_with_retry(message, content)
-            )
-            tasks.append(task)
-        
-        await asyncio.gather(*tasks, return_exceptions=True)
-```
+**Source**: `services/web/configuration_page_service.py`, `app/utils/web_helpers.py`, `app/templates/_advanced_settings_modal.html`.
 
 ## Background Services
 
-### Background Refresh System
+DDC runs several background loops (all in `cogs/docker_control.py`):
 
-**Proactive Cache Warming:**
-```python
-class BackgroundRefreshService:
-    def __init__(self):
-        self.refresh_interval = int(os.getenv('DDC_BACKGROUND_REFRESH_INTERVAL', 30))
-        self.is_running = False
-        self.performance_metrics = PerformanceMetrics()
-    
-    async def start(self):
-        """Start background refresh service."""
-        self.is_running = True
-        while self.is_running:
-            try:
-                await self._refresh_cycle()
-                await asyncio.sleep(self.refresh_interval)
-            except Exception as e:
-                logger.error(f"Background refresh error: {e}")
-                await asyncio.sleep(5)  # Brief pause on error
-    
-    async def _refresh_cycle(self):
-        """Perform one refresh cycle."""
-        start_time = time.time()
-        
-        # Get active containers from cache
-        active_containers = get_active_containers()
-        
-        # Batch refresh container statuses
-        await self._refresh_container_statuses(active_containers)
-        
-        # Update performance metrics
-        cycle_time = time.time() - start_time
-        self.performance_metrics.record_refresh_cycle(cycle_time)
-        
-        logger.debug(f"Background refresh completed in {cycle_time:.2f}s")
-```
+| Loop | Interval | Purpose |
+|------|----------|---------|
+| `heartbeat_send_loop` | Configurable | Sends heartbeat pings |
+| `status_update_loop` | Configurable | Refreshes container statuses |
+| `periodic_message_edit_loop` | Configurable | Updates Discord status messages |
+| `inactivity_check_loop` | Configurable | Checks for inactive channels |
+| `performance_cache_clear_loop` | 5 minutes | Clears UI caches to prevent memory growth |
 
-### Performance Monitoring
+## Monitoring
 
-**Real-time Metrics Collection:**
-```python
-class PerformanceMetrics:
-    def __init__(self):
-        self.metrics = {
-            'cache_hit_rates': {},
-            'operation_times': {},
-            'error_rates': {},
-            'resource_usage': {},
-            'batch_performance': {}
-        }
-    
-    def record_operation(self, operation: str, duration: float, success: bool):
-        """Record operation performance."""
-        if operation not in self.metrics['operation_times']:
-            self.metrics['operation_times'][operation] = []
-        
-        self.metrics['operation_times'][operation].append({
-            'duration': duration,
-            'success': success,
-            'timestamp': time.time()
-        })
-        
-        # Keep only recent metrics (last 1000 operations)
-        if len(self.metrics['operation_times'][operation]) > 1000:
-            self.metrics['operation_times'][operation] = \
-                self.metrics['operation_times'][operation][-1000:]
-    
-    def get_performance_summary(self) -> Dict[str, Any]:
-        """Get comprehensive performance summary."""
-        summary = {}
-        
-        for operation, times in self.metrics['operation_times'].items():
-            if times:
-                durations = [t['duration'] for t in times[-100:]]  # Last 100
-                successes = [t['success'] for t in times[-100:]]
-                
-                summary[operation] = {
-                    'avg_duration': sum(durations) / len(durations),
-                    'min_duration': min(durations),
-                    'max_duration': max(durations),
-                    'success_rate': sum(successes) / len(successes) * 100,
-                    'total_operations': len(times)
-                }
-        
-        return summary
-```
-
-## Performance Optimization Techniques
-
-### Docker API Optimization
-
-**Connection Pooling:**
-```python
-class OptimizedDockerClient:
-    def __init__(self):
-        self._client = None
-        self._connection_pool_size = 10
-        self._timeout = 30
-    
-    @property
-    def client(self):
-        """Lazy-loaded Docker client with connection pooling."""
-        if self._client is None:
-            self._client = docker.from_env(
-                timeout=self._timeout,
-                max_pool_size=self._connection_pool_size
-            )
-        return self._client
-    
-    async def get_container_stats_batch(self, container_names: List[str]) -> Dict[str, Dict]:
-        """Get stats for multiple containers efficiently."""
-        stats = {}
-        
-        # Use connection pooling for concurrent requests
-        semaphore = asyncio.Semaphore(5)  # Limit concurrent requests
-        
-        async def get_single_stats(container_name):
-            async with semaphore:
-                try:
-                    container = self.client.containers.get(container_name)
-                    # Get stats in non-blocking mode
-                    stats_stream = container.stats(stream=False)
-                    return container_name, stats_stream
-                except Exception as e:
-                    logger.warning(f"Failed to get stats for {container_name}: {e}")
-                    return container_name, None
-        
-        # Execute all requests concurrently
-        tasks = [get_single_stats(name) for name in container_names]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        
-        for container_name, container_stats in results:
-            if not isinstance(container_stats, Exception) and container_stats:
-                stats[container_name] = container_stats
-        
-        return stats
-```
-
-### Memory Management
-
-**Memory-Efficient Data Structures:**
-```python
-class EfficientContainerCache:
-    """Memory-optimized container cache using slots and weak references."""
-    
-    __slots__ = ['_cache', '_timestamps', '_weak_refs', '_max_size']
-    
-    def __init__(self, max_size: int = 1000):
-        self._cache = {}
-        self._timestamps = {}
-        self._weak_refs = weakref.WeakValueDictionary()
-        self._max_size = max_size
-    
-    def add_container(self, container_data: Dict[str, Any]) -> None:
-        """Add container with automatic memory management."""
-        container_id = container_data['id']
-        
-        # Convert to memory-efficient representation
-        efficient_data = ContainerDataSlots(
-            id=container_id,
-            name=container_data['name'],
-            status=container_data['status'],
-            image=container_data.get('image', ''),
-            created=container_data.get('created', 0)
-        )
-        
-        self._cache[container_id] = efficient_data
-        self._timestamps[container_id] = time.time()
-        
-        # Implement LRU eviction
-        if len(self._cache) > self._max_size:
-            self._evict_oldest()
-    
-    def _evict_oldest(self):
-        """Remove oldest entries to maintain memory limits."""
-        if not self._timestamps:
-            return
-        
-        oldest_key = min(self._timestamps.keys(), key=self._timestamps.get)
-        del self._cache[oldest_key]
-        del self._timestamps[oldest_key]
-
-@dataclass
-class ContainerDataSlots:
-    """Memory-efficient container data using slots."""
-    __slots__ = ['id', 'name', 'status', 'image', 'created']
-    
-    id: str
-    name: str
-    status: str
-    image: str
-    created: float
-```
-
-## Performance Tuning Guide
-
-### Environment-Specific Optimization
-
-**Small Environment (1-10 containers):**
+**Docker resource monitoring:**
 ```bash
-# Optimize for responsiveness
-DDC_DOCKER_CACHE_DURATION=30
-DDC_BACKGROUND_REFRESH_INTERVAL=15
-DDC_BATCH_SIZE=2
-DDC_RATE_LIMIT_DELAY=0.05
-```
-
-**Medium Environment (10-50 containers):**
-```bash
-# Balance performance and resource usage
-DDC_DOCKER_CACHE_DURATION=75
-DDC_BACKGROUND_REFRESH_INTERVAL=30
-DDC_BATCH_SIZE=3
-DDC_RATE_LIMIT_DELAY=0.1
-```
-
-**Large Environment (50+ containers):**
-```bash
-# Optimize for resource efficiency
-DDC_DOCKER_CACHE_DURATION=120
-DDC_BACKGROUND_REFRESH_INTERVAL=60
-DDC_BATCH_SIZE=5
-DDC_RATE_LIMIT_DELAY=0.2
-```
-
-### Resource Limits
-
-**Docker Compose Resource Configuration:**
-```yaml
-services:
-  ddc:
-    deploy:
-      resources:
-        limits:
-          cpus: '2.0'      # Adequate for high performance
-          memory: 512M     # Sufficient for caching
-        reservations:
-          cpus: '0.5'      # Minimum guaranteed
-          memory: 128M     # Baseline requirement
-```
-
-**Performance Monitoring Commands:**
-```bash
-# Monitor DDC resource usage
 docker stats ddc --no-stream
-
-# Check cache efficiency
-docker logs ddc | grep "Cache hit rate"
-
-# Monitor operation timing
-docker logs ddc | grep "Operation completed in"
 ```
 
-## Troubleshooting Performance Issues
-
-### Common Performance Problems
-
-**High Memory Usage:**
-```bash
-# Check cache sizes
-docker exec ddc python -c "from utils.config_cache import cache_stats; print(cache_stats())"
-
-# Adjust cache TTL
-export DDC_DOCKER_CACHE_DURATION=60  # Reduce cache time
+**Cache performance logs** (automatic, every 50 skipped updates):
+```
+UPDATE_STATS: Skipped 150 / Sent 30 (83.3% saved)
 ```
 
-**Slow Response Times:**
-```bash
-# Enable performance debugging
-export DDC_PERFORMANCE_MONITORING=true
-
-# Check batch processing efficiency
-docker logs ddc | grep "Batch operation"
-```
-
-**High CPU Usage:**
-```bash
-# Reduce background refresh frequency
-export DDC_BACKGROUND_REFRESH_INTERVAL=60
-
-# Increase batch processing delays
-export DDC_RATE_LIMIT_DELAY=0.2
-```
-
-### Performance Diagnostics
-
-**Built-in Performance Commands:**
+**Pool statistics** are available programmatically via:
 ```python
-# Access performance metrics in code
-from utils.performance_monitor import get_performance_metrics
-
-metrics = get_performance_metrics()
-print(f"Average operation time: {metrics['avg_operation_time']:.2f}s")
-print(f"Cache hit rate: {metrics['cache_hit_rate']:.1f}%")
-print(f"Memory usage: {metrics['memory_usage_mb']:.1f}MB")
+service = get_docker_client_service()
+stats = service.get_queue_stats()
+# Returns: total_requests, timeouts, average_wait_time, current_queue_size, etc.
 ```
-
-**Web UI Performance Dashboard:**
-- Real-time performance metrics
-- Cache hit rate monitoring
-- Operation timing charts
-- Resource usage graphs
-- Performance trend analysis
-
-## Future Performance Enhancements
-
-### Planned Optimizations
-
-**Future Roadmap:**
-- Redis caching for distributed deployments
-- Advanced container state prediction
-- Machine learning-based optimization
-- GraphQL API for efficient data fetching
-- WebSocket real-time updates
-
-**Long-term Roadmap:**
-- Multi-threaded container operations
-- Database backend for large deployments
-- Advanced rate limiting algorithms
-- Kubernetes integration optimizations
-- Performance analytics dashboard
-
-### Experimental Features
-
-**Beta Performance Features:**
-```bash
-# Enable experimental optimizations
-export DDC_EXPERIMENTAL_FEATURES=true
-export DDC_PREDICTIVE_CACHING=true
-export DDC_ADVANCED_BATCHING=true
-```
-
-The DDC v2.0 performance engine represents a significant leap forward in container management efficiency, providing enterprise-grade performance while maintaining simplicity and reliability. 
