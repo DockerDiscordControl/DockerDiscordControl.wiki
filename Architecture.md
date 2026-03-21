@@ -1,13 +1,15 @@
 # System Architecture
 
-DockerDiscordControl v2.0 follows a clean, service-oriented architecture designed for reliability, performance, and ease of maintenance. The architecture adheres to **Service-First** principles, ensuring that all business logic resides in reusable service layers.
+DockerDiscordControl follows a clean, service-oriented architecture designed for reliability, performance, and ease of maintenance. The architecture adheres to **Service-First** principles, ensuring that all business logic resides in reusable service layers.
 
 ## High-Level Overview
+
+DDC runs as a **single process** using **Waitress** (production WSGI server) for the web UI and the Discord bot in the same process via **gevent** for async lifecycle management.
 
 The application consists of two main frontends sharing a common backend service layer:
 
 1.  **Discord Bot**: Built with `py-cord` 2.6.1, providing the chat interface and interaction handling
-2.  **Web UI**: Built with `Flask` 3.1.1, providing the dashboard and configuration interface
+2.  **Web UI**: Built with `Flask` 3.1.3 + `Waitress` 3.0.2, providing the dashboard and configuration interface
 
 Both frontends communicate with the underlying system through a set of specialized **Services**, ensuring consistent behavior and preventing code duplication.
 
@@ -34,7 +36,7 @@ graph TD
 ## Core Design Principles
 
 ### 1. Service-First Architecture
-The **Service-First** pattern is the foundation of DDC v2.0. All business logic resides in the `services/` directory, organized by domain:
+The **Service-First** pattern is the foundation of DDC. All business logic resides in the `services/` directory, organized by domain:
 
 *   **No logic duplication**: Bot and Web UI call the same service methods
 *   **Consistent behavior**: Same operations produce identical results regardless of entry point
@@ -82,7 +84,7 @@ event_manager.emit_event('mech.donation_received', 'MechService', {
 *   **Task Scheduling**: `SchedulerService` (services/scheduling/) manages all automated tasks
 
 ### 4. Multi-Layer Caching Strategy
-DDC v2.0 employs intelligent caching at multiple levels:
+DDC employs intelligent caching at multiple levels:
 
 *   **L1 - Configuration Cache**: Permanent cache invalidated only on config changes (99% hit rate)
 *   **L2 - Docker Status Cache**: Time-based cache with adaptive timeouts (95% hit rate)
@@ -97,7 +99,7 @@ DDC v2.0 employs intelligent caching at multiple levels:
 
 ## Directory Structure
 
-The v2.0 codebase follows a clean separation of concerns:
+The codebase follows a clean separation of concerns:
 
 ```
 dockerdiscordcontrol/

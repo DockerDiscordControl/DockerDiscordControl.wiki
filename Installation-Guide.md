@@ -286,15 +286,12 @@ docker run -d \
 | `DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Alternative Docker socket path |
 | `TZ` | `Europe/Berlin` | Container timezone for scheduling |
 
-### Gunicorn Web Server Variables
+### NAS Platform Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GUNICORN_WORKERS` | `1` | Number of worker processes (optimized for low RAM) |
-| `GUNICORN_TIMEOUT` | `45` | Request timeout in seconds |
-| `GUNICORN_MAX_REQUESTS` | `300` | Requests before worker recycle (prevents memory leaks) |
-| `GUNICORN_MAX_REQUESTS_JITTER` | `30` | Random jitter for worker recycling |
-| `GUNICORN_LOG_LEVEL` | `info` | Logging level (`debug`, `info`, `warning`, `error`) |
+| `PUID` | `1000` | User ID for file ownership (Unraid: `99`, Synology: `1026`, TrueNAS: `568`) |
+| `PGID` | `1000` | Group ID for file ownership (Unraid: `100`, Synology: `100`, TrueNAS: `568`) |
 
 ### Advanced Bot Configuration
 
@@ -364,10 +361,15 @@ docker stop ddc && docker rm ddc
 ## Common Issues
 
 ### Permission Errors
-- **Symptom**: Configuration not saving
-- **Solution**: Fix file permissions
+- **Symptom**: Configuration not saving, "Permission denied" in logs
+- **Solution**: Set PUID/PGID to match your system, or fix file permissions:
   ```bash
-  docker exec ddc /app/scripts/fix_permissions.sh
+  # Option 1: Set PUID/PGID environment variables (recommended)
+  # Unraid: PUID=99, PGID=100
+  # Synology: PUID=1026, PGID=100
+
+  # Option 2: Fix permissions manually
+  chown -R 1000:1000 /path/to/your/config /path/to/your/logs
   ```
 
 ### Port Conflicts
