@@ -1,246 +1,189 @@
 # Discord Bot Setup Guide
 
-This guide walks you through creating and configuring a Discord bot for DockerDiscordControl.
+This guide walks you through creating and configuring a Discord bot for DockerDiscordControl (DDC).
 
-## Step 1: Create Discord Application
+## Step 1: Create a Discord Application
 
-1. **Go to Discord Developer Portal**
-   - Visit [https://discord.com/developers/applications](https://discord.com/developers/applications)
-   - Log in with your Discord account
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and log in with your Discord account.
+2. Click **New Application**.
+3. Enter a name (e.g., "Docker Control Bot") and click **Create**.
 
-2. **Create New Application**
-   - Click "New Application"
-   - Enter a name for your bot (e.g., "Docker Control Bot")
-   - Click "Create"
+## Step 2: Create the Bot User
 
-## Step 2: Create Bot User
+1. In the left sidebar, click **Bot**.
+2. Click **Add Bot** (or **Reset Token** if a bot user already exists).
+3. Configure the bot settings:
+   - **Public Bot**: Disable this unless you want others to invite your bot.
+   - **Username / Avatar**: Optional cosmetic settings.
 
-1. **Navigate to Bot Section**
-   - In the left sidebar, click "Bot"
-   - Click "Add Bot" (or "Create a Bot" on newer versions)
-   - Confirm by clicking "Yes, do it!"
+## Step 3: Enable Required Privileged Gateway Intents
 
-2. **Configure Bot Settings**
-   - **Username**: Set a memorable bot username
-   - **Avatar**: Upload a custom avatar (optional)
-   - **Public Bot**: Disable this unless you want others to add your bot to their servers
+In the **Bot** section of the Developer Portal, enable these privileged intents:
 
-## Step 3: Configure Bot Permissions
+| Intent | Required | Why |
+|---|---|---|
+| **Server Members Intent** | Yes | DDC uses the members intent to count unique members across status channels and resolve guild membership. |
+| **Message Content Intent** | Yes | DDC listens for messages via `on_message` to track channel activity and monitor auto-action triggers. |
+| **Presence Intent** | No | Explicitly disabled by DDC (`intents.presences = False`). Do **not** enable this. |
 
-### Privileged Gateway Intents
+These intents are configured in `app/bot/factory.py`:
 
-**Important**: Enable these intents for full functionality:
+```python
+intents = discord.Intents.default()
+intents.members = True
+intents.presences = False
+intents.typing = False
+intents.message_content = True
+```
 
-1. **Server Members Intent**
-   - Required for member management features
-   - Toggle "Server Members Intent" to ON
+## Step 4: Get the Bot Token
 
-2. **Message Content Intent** 
-   - Required for message processing
-   - Toggle "Message Content Intent" to ON
+1. In the **Bot** section, click **Reset Token** (or **Copy** if the token is still visible).
+2. Copy the token immediately -- it is only shown once.
+3. **Keep this token secret.** If you accidentally expose it, click **Reset Token** to invalidate the old one.
 
-### Bot Permissions
+## Step 5: Get Your Guild (Server) ID
 
-When generating the invite URL, select these permissions:
+1. In Discord, go to **User Settings** > **Advanced** and enable **Developer Mode**.
+2. Right-click your server name in the sidebar and select **Copy Server ID**.
+3. Save this ID -- you will enter it in the DDC Web UI.
 
-**Essential Permissions:**
-- ✅ View Channels
-- ✅ Send Messages
-- ✅ Embed Links
-- ✅ Attach Files
-- ✅ Read Message History
-- ✅ Use Slash Commands
-- ✅ Manage Messages (for editing status messages)
+DDC uses the guild ID to register slash commands as guild-scoped commands (instant availability). If no valid guild ID is configured, commands fall back to global registration, which can take up to one hour to propagate.
 
-**Optional (for enhanced functionality):**
-- Add Reactions (for interactive buttons)
-- Manage Webhooks (for advanced integrations)
+## Step 6: Generate the Bot Invite URL
 
-## Step 4: Get Bot Token
+1. In the Developer Portal, go to **OAuth2** > **URL Generator**.
+2. Under **Scopes**, select:
+   - `bot`
+   - `applications.commands`
+3. Under **Bot Permissions**, select the following:
 
-1. **Copy Bot Token**
-   - In the "Bot" section, find "Token"
-   - Click "Copy" to copy your bot token
-   - **⚠️ Keep this token secure! Never share it publicly**
+**Required permissions:**
 
-2. **Reset Token (if needed)**
-   - If you accidentally expose your token, click "Regenerate"
-   - This will invalidate the old token
+| Permission | Why |
+|---|---|
+| View Channels | The bot must see channels to post status messages and respond to commands. |
+| Send Messages | The bot sends status overviews, command responses, and control panels. |
+| Embed Links | All status displays and command responses use Discord embeds. |
+| Attach Files | The bot attaches animated status images (WebP) to status overview messages. |
+| Read Message History | Required to edit its own previous status messages and track channel activity. |
+| Use Slash Commands | All DDC commands are slash commands. |
+| Manage Messages | The bot deletes its own old status messages when regenerating control panels. |
 
-## Step 5: Get Guild (Server) ID
+You do **not** need Administrator permission. The specific permissions above are sufficient.
 
-1. **Enable Developer Mode**
-   - In Discord, go to User Settings (gear icon)
-   - Navigate to "Advanced"
-   - Enable "Developer Mode"
-
-2. **Copy Server ID**
-   - Right-click on your server name
-   - Select "Copy Server ID"
-   - This is your Guild ID for DDC configuration
-
-## Step 6: Generate Invite URL
-
-1. **Go to OAuth2 Section**
-   - In Discord Developer Portal, click "OAuth2" → "URL Generator"
-
-2. **Select Scopes**
-   - ✅ `bot`
-   - ✅ `applications.commands`
-
-3. **Select Bot Permissions**
-   - Choose the permissions listed in Step 3
-   - Or simply select "Administrator" for full access (less secure)
-
-4. **Copy and Use Invite URL**
-   - Copy the generated URL
-   - Paste it in your browser
-   - Select your server and authorize the bot
+4. Copy the generated URL, paste it into your browser, select your server, and authorize the bot.
 
 ## Step 7: Configure DDC
 
-### Option 1: Via Web UI (Recommended)
+### Option A: First-Time Setup (No Password Set Yet)
 
-Access the DDC Web UI at `http://your-server:9374`:
+If DDC has never been configured (no admin password exists):
 
-1. **Login with first-time credentials:**
-   - Username: `admin`
-   - Password: `setup`
-   - Or visit `/setup` for guided configuration
+1. Open `http://<your-server-ip>:9374` in your browser.
+2. You will be prompted for credentials. Use the temporary first-time credentials:
+   - **Username:** `admin`
+   - **Password:** `setup`
+3. You will be redirected to the `/setup` page where you must set a new admin password (minimum 6 characters).
+4. After setting your password, log in with username `admin` and your new password.
+5. Navigate to the **Configuration** page to enter:
+   - **Discord Bot Token** -- paste the token from Step 4
+   - **Guild ID** -- paste the server ID from Step 5
+   - **Language** -- English, German, or French
+   - **Timezone** -- your local timezone (e.g., `Europe/Berlin`, `America/New_York`)
+6. Click **Save**.
 
-2. **Configure Bot Settings:**
-   - Navigate to Configuration section
-   - **Discord Bot Token**: Paste your bot token (from Step 4)
-   - **Guild ID**: Paste your Discord server ID (from Step 5)
-   - **Language**: Select your preferred language (English, German, or French)
-   - **Timezone**: Set your timezone for scheduling features
+The `/setup` page is only accessible when no admin password has been configured yet. Once a password is set, it is permanently disabled.
 
-3. **Configure Container Management:**
-   - Go to Container Management section
-   - Select which Docker containers should be controllable from Discord
-   - Mark containers as "Active" to show them in Discord
-   - Configure allowed actions (start, stop, restart)
+### Option B: Via Environment Variable (Bot Token Only)
 
-4. **Configure Channel Permissions:**
-   - Go to Channel Configuration section
-   - Add Discord channel IDs where the bot should respond
-   - Set permissions for each channel (status only, or full control)
-   - Configure auto-refresh settings if desired
-
-5. **Save Configuration:**
-   - Click "Save" to apply all settings
-   - The bot will automatically connect to Discord
-   - No container restart needed - changes apply immediately
-
-### Option 2: Via Environment Variables
-
-Alternatively, set the bot token via environment variable in `docker-compose.yml`:
+You can pass the bot token as an environment variable instead of entering it in the Web UI. In your `.env` file or `docker-compose.yml`:
 
 ```yaml
 environment:
   DISCORD_BOT_TOKEN: "your_bot_token_here"
 ```
 
-Then configure the Guild ID and other settings via the Web UI.
+The environment variable takes priority over any token stored in the config file. You still need to configure the Guild ID and other settings through the Web UI.
 
-**Note:** You can configure the bot token in either location. The Web UI method is recommended as it encrypts the token automatically.
+### How the Bot Token Is Stored
 
-## Step 8: Verify Bot Connection
+- **Environment variable (`DISCORD_BOT_TOKEN`):** Used as-is, no encryption. This is the recommended method.
+- **Web UI configuration:** The token is encrypted using Fernet symmetric encryption, with a key derived from the admin password hash. It is stored in `config/bot_config.json` as an encrypted string.
+- **Fallback chain:** DDC tries these sources in order: environment variable, plaintext token in `bot_config.json`, pre-decrypted token from config loading, ConfigService decryption, and finally manual Fernet decryption using `bot_config.json` + `web_config.json`.
 
-After configuration, verify the bot is working:
+If no token can be resolved, the bot retries every 60 seconds (configurable via `DDC_TOKEN_RETRY_INTERVAL`), giving you time to configure it through the Web UI while the container keeps running.
 
-1. **Check Container Logs:**
+## Step 8: Verify the Bot Is Working
+
+1. **Check the container logs:**
    ```bash
    docker logs ddc --tail 50
    ```
-   Look for messages like:
-   - "Bot token ending in: ...XXXX"
-   - "Successfully connected to Discord"
-   - "Bot is ready and online"
+   Look for:
+   - `Starting bot with token ending in: ...XXXX` -- token was found
+   - `Successfully created bot with discord.Bot` -- PyCord client created
+   - The bot connecting to Discord and loading cogs
 
 2. **Test in Discord:**
-   - Go to your Discord server
-   - Type `/` in any channel
-   - You should see DDC commands like `/serverstatus`, `/control`, etc.
-   - Try `/serverstatus` to view your containers
+   - Type `/` in any channel on your server.
+   - You should see DDC commands appear in the autocomplete menu.
+   - Try `/ping` to verify the bot responds.
+   - Try `/serverstatus` to see your configured containers.
 
-3. **Check Bot Status:**
-   - The bot should appear online in your Discord server's member list
-   - Its status will show as "Online" with a green indicator
+3. **Bot status:**
+   - The bot should appear online in your server's member list.
 
-## Common Issues
+## Available Slash Commands
+
+All commands are registered as guild-scoped commands when a valid Guild ID is configured.
+
+| Command | Description |
+|---|---|
+| `/serverstatus` | Shows a status overview of all configured containers with an animated display. |
+| `/ss` | Shortcut alias for `/serverstatus`. |
+| `/control` | Shows the admin control overview with start/stop/restart buttons for all containers. |
+| `/info <container_name>` | Shows detailed information for a specific container (with autocomplete). |
+| `/addadmin` | Interactively add a Discord user to the admin list. |
+| `/help` | Displays help text explaining all available commands and features. |
+| `/ping` | Shows the bot's current latency to Discord. |
+| `/donate` | Shows donation information to support the DDC project. |
+
+Task scheduling (daily, weekly, monthly, yearly, one-time) is managed through buttons on the control panel (the clock icon under each container), not through separate slash commands.
+
+## Troubleshooting
 
 ### Bot Not Responding
 
-**Symptoms:** Bot appears offline or doesn't respond to commands
-
-**Solutions:**
-- **Check Token**: Verify bot token is correct in Web UI or environment variable
-- **Check Guild ID**: Ensure Discord server ID is correct
-- **Check Intents**: Verify both "Server Members Intent" and "Message Content Intent" are enabled in Discord Developer Portal
-- **Check Permissions**: Bot needs "Use Slash Commands" and "Send Messages" permissions
-- **Check Logs**: Run `docker logs ddc` to see connection errors
-
-### Bot Shows "Invalid Token" Error
-
-**Symptoms:** Logs show "FATAL: Invalid Discord Bot Token provided"
-
-**Solutions:**
-1. Regenerate bot token in Discord Developer Portal
-2. Update token in DDC Web UI
-3. Ensure no extra spaces or characters in the token
-4. If using environment variable, verify `.env` file format
-
-### Missing Slash Commands
-
-**Symptoms:** Bot is online but commands don't appear when typing `/`
-
-**Solutions:**
-- **Wait for Registration**: Commands can take up to 1 hour to appear globally
-- **Force Refresh**: Restart Discord client (Ctrl+R on desktop)
-- **Check Permissions**: Bot needs "Use Slash Commands" permission in the channel
-- **Kick and Re-invite**: Remove bot from server and re-add using the invite URL
-
-### Permission Denied Errors
-
-**Symptoms:** Bot responds but says "You don't have permission" or similar
-
-**Solutions:**
-- **Check Channel Configuration**: In DDC Web UI, ensure the channel is configured with proper permissions
-- **Bot Role Position**: In Discord server settings, move bot role higher than member roles
-- **Channel Overrides**: Check channel-specific permission overrides in Discord
-- **Admin Users**: In DDC Web UI, add user IDs to admin list if using status channels
+- **Check token:** Verify the bot token is correct. Look for `FATAL: Invalid Discord Bot Token provided` in the logs.
+- **Check intents:** Ensure both **Server Members Intent** and **Message Content Intent** are enabled in the Developer Portal. The error `FATAL: Necessary Privileged Intents are missing in the Discord Developer Portal!` indicates missing intents.
+- **Check Guild ID:** If commands do not appear, verify the Guild ID is correct. An invalid ID causes commands to register globally (up to 1 hour delay).
+- **Check permissions:** The bot needs **Use Slash Commands** and **Send Messages** permissions in the channels where you want to use it.
 
 ### Bot Token Not Found
 
-**Symptoms:** Bot won't start, logs show "Bot token not found or could not be decrypted"
+If the logs show `FATAL: Bot token not found or could not be decrypted`:
 
-**Solutions:**
-1. **Via Web UI**: Configure token at `http://your-server:9374`
-2. **Via Environment Variable**: Set `DISCORD_BOT_TOKEN` in docker-compose.yml
-3. **Check Configuration File**: Verify `/app/config/config.json` exists and is readable
-4. Wait 60 seconds - the bot retries token loading automatically
+1. The bot will automatically retry every 60 seconds -- you can configure the token while it waits.
+2. Set the token via the Web UI at `http://<your-server-ip>:9374` (Configuration page).
+3. Or set the `DISCORD_BOT_TOKEN` environment variable and restart the container.
+4. If using the encrypted config method, ensure the admin password has not changed since the token was saved (the encryption key is derived from the password hash).
 
-## Security Best Practices
+### Slash Commands Not Appearing
 
-1. **Keep Token Secure**
-   - Never share your bot token
-   - Use environment variables or secure configuration
-   - Regenerate if accidentally exposed
+- **With Guild ID configured:** Commands should appear within seconds. Try restarting your Discord client (Ctrl+R on desktop).
+- **Without Guild ID (global):** Commands can take up to 1 hour to propagate.
+- **Check bot permissions:** The bot needs the **Use Slash Commands** permission in the channel.
+- **Re-invite:** If commands still do not appear, remove the bot from your server and re-invite it using the URL from Step 6, ensuring the `applications.commands` scope is selected.
 
-2. **Limit Permissions**
-   - Only grant necessary permissions
-   - Use channel-specific permissions
-   - Regularly audit bot access
+### Permission Denied in Channels
 
-3. **Monitor Activity**
-   - Check DDC action logs regularly
-   - Monitor unusual bot activity
-   - Set up appropriate logging
+- **Channel permissions in DDC:** In the Web UI, configure which channels the bot should respond in and what permissions each channel has (status only vs. full control).
+- **Discord role hierarchy:** Ensure the bot's role is positioned above member roles in the server settings if it needs to manage messages.
 
 ## Next Steps
 
-- [Installation Guide](Installation-Guide) - Install DDC if you haven't already
-- [Configuration](Configuration) - Detailed configuration options
-- [Web UI Settings](WebUI_Settings) - Explore all Web UI features
-- [Troubleshooting](Troubleshooting) - Common issues and solutions 
+- [Installation Guide](Installation-Guide) -- Install DDC if you have not already
+- [Configuration](Configuration) -- Detailed configuration options
+- [Web UI Settings](WebUI_Settings) -- Explore all Web UI features
+- [Troubleshooting](Troubleshooting) -- Additional troubleshooting scenarios

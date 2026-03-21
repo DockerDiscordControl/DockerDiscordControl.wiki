@@ -33,20 +33,19 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
    ```
 
 3. **Create Environment File**
-   Create `.env` file with secure configuration:
+   Create a `.env` file with your configuration:
    ```bash
-   # Generate secure secret key (REQUIRED)
+   # Generate secure secret key (strongly recommended)
    echo "FLASK_SECRET_KEY=$(openssl rand -hex 32)" > .env
 
    # Optional: Add Discord bot token (can also configure via Web UI)
    echo "DISCORD_BOT_TOKEN=your_bot_token_here" >> .env
-
-   # Optional: Set custom admin password (default: admin/setup for first login)
-   echo "DDC_ADMIN_PASSWORD=your_secure_password" >> .env
    ```
 
+   > **Note:** If `FLASK_SECRET_KEY` is not set, DDC will auto-generate a random key on each startup. This means user sessions will be invalidated every time the container restarts. Setting a persistent key avoids this.
+
 4. **Review Docker Compose Configuration**
-   The default `docker-compose.yml` includes:
+   The `docker-compose.yml` included in the repository:
    ```yaml
    services:
      ddc:
@@ -61,12 +60,20 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
          - ./config:/app/config:cached
          - ./logs:/app/logs:cached
        environment:
-         - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
-         - ENV_FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
-         - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN:-}
-         - ENV_DOCKER_SOCKET=unix:///var/run/docker.sock
-         - DOCKER_SOCKET=unix:///var/run/docker.sock
-         - DOCKER_HOST=unix:///var/run/docker.sock
+         FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
+         ENV_FLASK_SECRET_KEY: ${FLASK_SECRET_KEY}
+         ENV_DOCKER_SOCKET: 'unix:///var/run/docker.sock'
+         DOCKER_SOCKET: 'unix:///var/run/docker.sock'
+         DOCKER_HOST: 'unix:///var/run/docker.sock'
+         DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
+       security_opt:
+         - no-new-privileges:true
+       healthcheck:
+         test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9374/health')"]
+         interval: 30s
+         timeout: 10s
+         retries: 3
+         start_period: 30s
        logging:
          driver: json-file
          options:
@@ -84,8 +91,9 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
 
    Key points:
    - Docker socket is mounted **read-only** (`:ro`) for security
-   - Config volumes use `:cached` for better performance
-   - Multiple environment variables ensure compatibility
+   - Config volumes use `:cached` for better performance on macOS/NAS
+   - `security_opt: no-new-privileges` is enabled by default
+   - A health check polls `http://localhost:9374/health` inside the container
    - Logging is configured to prevent disk space issues
 
 5. **Build and Start Container**
@@ -97,7 +105,7 @@ Before installing DDC, you need a Discord bot. Follow the [Discord Bot Setup Gui
    ```bash
    # Check container status
    docker compose ps
-   
+
    # View logs
    docker compose logs -f
    ```
@@ -138,7 +146,7 @@ If you prefer using Docker directly without Compose:
 
 ```bash
 # Build image
-docker build -t ddc .
+docker build -t dockerdiscordcontrol .
 
 # Run container
 docker run -d \
@@ -149,7 +157,7 @@ docker run -d \
   -v $(pwd)/logs:/app/logs \
   -e FLASK_SECRET_KEY="$(openssl rand -hex 32)" \
   --restart unless-stopped \
-  ddc
+  dockerdiscordcontrol
 ```
 
 ## Method 3: Unraid
@@ -181,11 +189,11 @@ docker run -d \
    Container Path: /app/config
    Host Path: /mnt/user/appdata/dockerdiscordcontrol/config
    Access Mode: Read/Write
-   
-   Container Path: /app/logs  
+
+   Container Path: /app/logs
    Host Path: /mnt/user/appdata/dockerdiscordcontrol/logs
    Access Mode: Read/Write
-   
+
    Container Path: /var/run/docker.sock
    Host Path: /var/run/docker.sock
    Access Mode: Read/Write
@@ -193,8 +201,9 @@ docker run -d \
 
    **Environment Variables:**
    ```
-   FLASK_SECRET_KEY: [Generate 32-byte hex key]
-   DDC_ADMIN_PASSWORD: [Your secure password]
+   FLASK_SECRET_KEY: [Generate with: openssl rand -hex 32]
+   PUID: 99
+   PGID: 100
    ```
 
 4. **Apply Configuration**
@@ -207,7 +216,7 @@ docker run -d \
    ```bash
    # Create app directory
    mkdir -p /mnt/user/appdata/dockerdiscordcontrol/{config,logs}
-   
+
    # Set permissions
    chown -R nobody:users /mnt/user/appdata/dockerdiscordcontrol
    chmod -R 755 /mnt/user/appdata/dockerdiscordcontrol
@@ -219,7 +228,8 @@ docker run -d \
      --name='DockerDiscordControl' \
      --net='bridge' \
      -e FLASK_SECRET_KEY="$(openssl rand -hex 32)" \
-     -e DDC_ADMIN_PASSWORD='your_password' \
+     -e PUID=99 \
+     -e PGID=100 \
      -p '9374:9374' \
      -v '/mnt/user/appdata/dockerdiscordcontrol/config':'/app/config':'rw' \
      -v '/mnt/user/appdata/dockerdiscordcontrol/logs':'/app/logs':'rw' \
@@ -244,67 +254,107 @@ docker run -d \
    - Select downloaded image
 
 3. **Configure Container**
-   
+
    **Port Settings:**
    - Local Port: `9374`
    - Container Port: `9374`
 
    **Volume Settings:**
    ```
-   /docker/dockerdiscordcontrol/config → /app/config
-   /docker/dockerdiscordcontrol/logs → /app/logs
-   /var/run/docker.sock → /var/run/docker.sock
+   /docker/dockerdiscordcontrol/config -> /app/config
+   /docker/dockerdiscordcontrol/logs -> /app/logs
+   /var/run/docker.sock -> /var/run/docker.sock
    ```
 
    **Environment Variables:**
    ```
    FLASK_SECRET_KEY=[Generated key]
-   DDC_ADMIN_PASSWORD=[Your password]
+   PUID=1026
+   PGID=100
    ```
 
 4. **Start Container**
    - Apply settings and start container
    - Access via `http://synology-ip:9374`
 
+## How PUID/PGID Works
+
+DDC's entrypoint starts as root to set up file permissions, then drops privileges to a non-root `ddc` user via `su-exec`. The `PUID` and `PGID` environment variables control which UID/GID that user is created with:
+
+- The entrypoint creates (or reconfigures) the `ddc` user with the specified UID/GID
+- It then `chown`s the data directories (`/app/config`, `/app/logs`, `/app/cached_displays`) to match
+- After verifying write access, it drops from root to the `ddc` user using `su-exec`
+- If `PUID`/`PGID` are not set, they default to `1000:1000`
+- Valid range: 1-65534 (UID 0 is allowed with a security warning)
+
+This ensures the container process runs as a non-root user whose UID/GID matches the ownership of your mounted volumes.
+
 ## Environment Variables
 
-### Required Variables
+### Core Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FLASK_SECRET_KEY` | None | **REQUIRED** - 64-character hex key for session security. Generate with `openssl rand -hex 32` |
-| `ENV_FLASK_SECRET_KEY` | Same as `FLASK_SECRET_KEY` | Internal reference to Flask secret key (set automatically) |
+| `FLASK_SECRET_KEY` | Auto-generated | 64-character hex key for session security. If not set, a random key is generated on every startup (sessions will not persist across restarts). Generate with `openssl rand -hex 32` |
+| `DISCORD_BOT_TOKEN` | None | Discord bot token. Can also be configured via the Web UI |
+| `DDC_ADMIN_PASSWORD` | None | Sets the web UI admin password. Only applied if the current password is unset or still the default `admin`. If not set, first-time login uses `admin`/`setup` |
 
-### Optional Configuration Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DISCORD_BOT_TOKEN` | None | Discord bot token (can also configure via Web UI) |
-| `DDC_ADMIN_PASSWORD` | None | Initial web UI password. If not set, use `admin/setup` for first login |
-| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker socket URL |
-| `ENV_DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Docker socket path |
-| `DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Alternative Docker socket path |
-| `TZ` | `Europe/Berlin` | Container timezone for scheduling |
-
-### NAS Platform Variables
+### NAS / Permission Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `PUID` | `1000` | User ID for file ownership (Unraid: `99`, Synology: `1026`, TrueNAS: `568`) |
-| `PGID` | `1000` | Group ID for file ownership (Unraid: `100`, Synology: `100`, TrueNAS: `568`) |
+| `PUID` | `1000` | User ID for the container process. Common values: Unraid `99`, Synology `1026`, TrueNAS `568`, QNAP `1000` |
+| `PGID` | `1000` | Group ID for the container process. Common values: Unraid `100`, Synology `100`, TrueNAS `568`, QNAP `1000` |
+| `TZ` | `Europe/Berlin` | Container timezone (used for scheduling and log timestamps) |
 
-### Advanced Bot Configuration
+### Docker Socket Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DDC_TOKEN_RETRY_INTERVAL` | `60` | Seconds to wait before retrying bot token validation |
-| `DDC_TOKEN_MAX_RETRIES` | `0` | Maximum retries for token validation (0 = infinite) |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker daemon socket URL |
+| `DOCKER_SOCKET` | `/var/run/docker.sock` | Docker socket path (used by Flask app) |
+| `ENV_DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Docker socket path (legacy compatibility) |
+| `ENV_FLASK_SECRET_KEY` | Same as `FLASK_SECRET_KEY` | Internal reference (set to the same value as `FLASK_SECRET_KEY`) |
+
+### Discord Bot Tuning
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_TOKEN_RETRY_INTERVAL` | `60` | Seconds between bot token validation retries |
+| `DDC_TOKEN_MAX_RETRIES` | `0` | Maximum token validation retries (0 = infinite) |
+
+### Live Logs
+
+| Variable | Default | Description |
+|----------|---------|-------------|
 | `DDC_LIVE_LOGS_ENABLED` | `true` | Enable live log streaming feature |
 | `DDC_LIVE_LOGS_TAIL_LINES` | `50` | Number of initial log lines to fetch |
 | `DDC_LIVE_LOGS_TIMEOUT` | `120` | Live logs session timeout in seconds |
 | `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | Log refresh interval in seconds |
-| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of log refreshes |
+| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of log refreshes per session |
 | `DDC_LIVE_LOGS_AUTO_START` | `false` | Auto-start live logs on container status view |
+
+### Docker Cache / Performance
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_DOCKER_CACHE_DURATION` | `30` | Seconds to cache Docker container status queries |
+| `DDC_DOCKER_QUERY_COOLDOWN` | `2` | Minimum seconds between Docker API queries |
+| `DDC_DOCKER_MAX_CACHE_AGE` | `300` | Maximum age (seconds) before cached Docker data is considered stale |
+| `DDC_DISABLE_GC_FREEZE` | `false` | Set to `true` to disable Python GC freeze optimization |
+
+## Volumes
+
+DDC uses three data directories inside the container:
+
+| Container Path | Purpose | Required |
+|----------------|---------|----------|
+| `/app/config` | Configuration files (bot config, user settings, tasks, channel mappings) | Yes |
+| `/app/logs` | Application log files | Recommended |
+| `/app/cached_displays` | Cached display images (built into the image, but can be mounted for persistence) | Optional |
+| `/var/run/docker.sock` | Docker daemon socket for container management | Yes |
+
+The config directory automatically creates subdirectories: `info/`, `tasks/`, `channels/`.
 
 ## Post-Installation Setup
 
@@ -313,10 +363,10 @@ docker run -d \
    - **First-time login credentials:**
      - Username: `admin`
      - Password: `setup`
-   - Alternatively, visit `http://your-server-ip:9374/setup` for guided setup
+   - You will be directed to set up a permanent password
 
 2. **Initial Configuration** (via Web UI)
-   - **IMPORTANT:** Change the default password immediately
+   - **IMPORTANT:** Set a secure admin password immediately
    - Enter your Discord bot token (from [Discord Bot Setup](Discord-Bot-Setup))
    - Enter your Discord Guild ID (server ID)
    - Configure language and timezone
@@ -329,7 +379,19 @@ docker run -d \
    - Test Discord bot functionality by typing `/serverstatus` in your Discord server
    - Verify container controls work using Discord buttons
 
-**Security Note:** If you set `DDC_ADMIN_PASSWORD` environment variable, that password will be used instead of the default `setup` password.
+**Security Note:** If you set the `DDC_ADMIN_PASSWORD` environment variable, that password will be applied automatically on startup (only when the current password is unset or still the default).
+
+## Password Reset
+
+If you are locked out of the Web UI, you can reset the admin password:
+
+```bash
+# Interactive mode
+docker exec -it ddc python3 scripts/reset_password.py
+
+# Or set password via environment variable
+docker exec -e DDC_ADMIN_PASSWORD=your_new_password ddc python3 scripts/reset_password.py
+```
 
 ## Upgrading
 
@@ -355,45 +417,58 @@ docker stop ddc && docker rm ddc
 
 ### Unraid
 - Go to "Docker" tab
-- Click container's icon → "Update Container"
+- Click container's icon -> "Update Container"
 - Confirm update when prompted
 
 ## Common Issues
 
 ### Permission Errors
 - **Symptom**: Configuration not saving, "Permission denied" in logs
-- **Solution**: Set PUID/PGID to match your system, or fix file permissions:
+- **Solution**: Set PUID/PGID to match your volume ownership:
   ```bash
-  # Option 1: Set PUID/PGID environment variables (recommended)
-  # Unraid: PUID=99, PGID=100
-  # Synology: PUID=1026, PGID=100
+  # Check who owns your config directory on the host
+  ls -ln /path/to/your/config
 
-  # Option 2: Fix permissions manually
-  chown -R 1000:1000 /path/to/your/config /path/to/your/logs
+  # Set PUID/PGID to match (example for Unraid)
+  # PUID=99 PGID=100
+  ```
+
+  Alternatively, the container includes a `fix_permissions.sh` helper script:
+  ```bash
+  docker exec ddc sh /app/scripts/fix_permissions.sh
   ```
 
 ### Port Conflicts
 - **Symptom**: Port already in use
-- **Solution**: Change host port in configuration
+- **Solution**: Change the host port mapping:
   ```yaml
   ports:
     - "9000:9374"  # Use port 9000 instead
   ```
 
 ### Docker Socket Access
-- **Symptom**: Cannot connect to Docker
+- **Symptom**: Cannot connect to Docker / container controls not working
 - **Solution**: Verify socket path and permissions
   ```bash
-  # Check socket exists
+  # Check socket exists on the host
   ls -la /var/run/docker.sock
-  
+
   # Verify container has access
   docker exec ddc ls -la /var/run/docker.sock
   ```
+
+  The entrypoint automatically detects the Docker socket's GID and adds the `ddc` user to the matching group. If the socket is mounted read-only (`:ro`), some operations that require write access may not work.
+
+## Architecture Notes
+
+- DDC uses a **multi-stage Alpine Linux build** (Alpine 3.23.3) to produce a minimal production image
+- The application runs as a **single process**: Waitress (WSGI server) serves the Flask Web UI in a daemon thread, while the py-cord Discord bot runs on the main thread
+- The entrypoint uses `su-exec` (not `gosu`) for privilege dropping, which is standard on Alpine
+- Port **9374** is hardcoded in `run.py` for the Waitress server
 
 ## Next Steps
 
 - [Discord Bot Setup](Discord-Bot-Setup) - Create and configure your Discord bot
 - [Configuration Guide](Configuration) - Detailed configuration options
 - [Security Guide](Security) - Secure your installation
-- [Troubleshooting](Troubleshooting) - Solve common problems 
+- [Troubleshooting](Troubleshooting) - Solve common problems

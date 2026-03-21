@@ -5,163 +5,143 @@ DDC is designed with security in mind, controlling access to critical Docker inf
 ## Web Dashboard Security
 
 ### Authentication
-*   **Login Required**: The Web UI is protected by a login page with HTTP Basic Authentication.
-*   **Single Admin User**: Currently, DDC supports a single admin user (default: `admin`).
-*   **Password Hashing**: Passwords are never stored in plain text. They are hashed using Werkzeug's `generate_password_hash` (PBKDF2-SHA256) before storage in `web_config.json`.
-*   **First-Time Setup**: New installations use temporary credentials (`admin`/`setup`) or a setup page at `/setup` for initial configuration.
+*   **HTTP Basic Auth**: The Web UI is protected by Flask-HTTPAuth (`HTTPBasicAuth`). The browser presents a standard HTTP Basic Authentication dialog.
+*   **Single Admin User**: DDC supports a single admin user. The username is configurable (default: `admin`), stored as `web_ui_user` in `config.json`.
+*   **Password Hashing**: Passwords are hashed using Werkzeug's `generate_password_hash` with PBKDF2-SHA256 and **600,000 iterations** (`pbkdf2:sha256:600000`). Hashes are stored in `web_ui_password_hash` in `config.json`.
+*   **First-Time Setup**: New installations allow temporary credentials (`admin`/`setup`) to access the setup page at `/setup`. These temporary credentials only work when no password hash has been configured yet. Once a password is set through the setup page, the temporary credentials are permanently disabled.
+*   **Environment Variable**: The admin password can be pre-set via the `DDC_ADMIN_PASSWORD` environment variable, which is applied on first start.
 *   **Session Management**:
-    *   Sessions last 30 days by default (`PERMANENT_SESSION_LIFETIME`)
-    *   Sessions are automatically refreshed on each request
-    *   Session cookies are HttpOnly (prevents JavaScript access)
-    *   Session cookies are set to Secure when HTTPS is detected
-    *   SameSite policy is set to "Lax" to prevent CSRF attacks
+    *   Sessions last **7 days** (`PERMANENT_SESSION_LIFETIME`)
+    *   Sessions are marked permanent and refreshed on each request (`SESSION_REFRESH_EACH_REQUEST: True`)
+    *   Session cookies are HttpOnly (`SESSION_COOKIE_HTTPONLY: True`)
+    *   Session cookies default to non-secure (`SESSION_COOKIE_SECURE: False`), but are automatically upgraded to Secure when HTTPS is detected (`request.is_secure`)
+    *   SameSite policy is set to `Lax` (`SESSION_COOKIE_SAMESITE: "Lax"`)
+*   **Secret Key**: Flask's `SECRET_KEY` is resolved from the `FLASK_SECRET_KEY` environment variable. If not set, a random 64-character hex key is generated at startup via `secrets.token_hex(32)`.
 
 ### Rate Limiting
-*   **Built-in Rate Limiter**: Simple IP-based rate limiting protects against brute force attacks
-*   **Limits**: 100 authentication requests per minute per IP address
-*   **Response**: Returns HTTP 429 "Too many login attempts. Please try again later."
-*   **Exclusions**: Static resources, health checks, and donation status endpoints are excluded
-*   **Implementation**: Automatic cleanup of old entries, thread-safe operation
+*   **Custom Rate Limiter**: A simple IP-based rate limiter (`SimpleRateLimiter` in `app/auth.py`) protects against brute-force attacks. This is a custom implementation, not flask-limiter.
+*   **Limits**: **100 authentication requests per minute** per IP address
+*   **Scope**: Only requests containing an `Authorization` header are rate-limited. The setup page (`/setup`) is excluded.
+*   **Exclusions**: Static resources (`/static/`), health checks (`/health`), and donation status endpoints (`/api/donation/status`) are excluded from rate limiting.
+*   **Response**: Returns HTTP 429 with `"Too many login attempts. Please try again later."`
+*   **Implementation**: Thread-safe with automatic cleanup of old entries. Old timestamps are pruned on each check.
 
 ### Security Headers
-DDC automatically sets security headers on all responses:
-*   **Content-Security-Policy**: Restricts resource loading to prevent XSS attacks
+DDC sets security headers on all responses via an `after_request` handler in `app/web/security.py`:
+*   **Content-Security-Policy**:
     *   `default-src 'self'` - Only load resources from same origin
     *   `script-src 'self' 'unsafe-inline'` - Allow inline scripts (required for UI)
     *   `style-src 'self' 'unsafe-inline'` - Allow inline styles
     *   `font-src 'self'` - Only load fonts from same origin
     *   `img-src 'self' data: blob: https://cdn.buymeacoffee.com https://*.paypal.com` - Allow images from trusted sources
     *   `object-src 'none'` - Block plugins and embedded objects
-    *   `base-uri 'self'` - Restrict base URL to prevent injection
+    *   `base-uri 'self'` - Restrict base URL
     *   `form-action 'self'` - Forms can only submit to same origin
     *   `frame-ancestors 'none'` - Prevent clickjacking
-*   **X-Content-Type-Options**: `nosniff` - Prevent MIME type sniffing
-*   **X-Frame-Options**: `SAMEORIGIN` - Prevent embedding in frames from other origins
-*   **Referrer-Policy**: `strict-origin-when-cross-origin` - Control referrer information
+*   **X-Content-Type-Options**: `nosniff`
+*   **X-Frame-Options**: `SAMEORIGIN`
+*   **Referrer-Policy**: `strict-origin-when-cross-origin`
+
+### Reverse Proxy Support
+DDC applies Werkzeug's `ProxyFix` middleware (`app/web/extensions.py`) with `x_for=1, x_proto=1, x_host=1, x_port=1`, allowing it to correctly detect client IPs and HTTPS when deployed behind a reverse proxy.
 
 ### Token Encryption
-*   **Bot Token Protection**: Discord bot token is encrypted using Fernet (symmetric encryption)
-*   **Key Derivation**: Uses PBKDF2-HMAC with 260,000 iterations for key generation
-*   **Storage**: Encrypted tokens are stored in `config.json`, never in plain text
-*   **Mech Key**: Additional encryption key stored in `.mech_key` file for premium features
-
-### Best Practices
-*   **Change Default Password**: Always set a secure password during first-time setup.
-*   **Use Strong Passwords**: Minimum 8 characters recommended, with mixed case, numbers, and symbols.
-*   **Reverse Proxy**: Highly recommended to run DDC behind a reverse proxy (like Nginx, Caddy, or Traefik) with SSL/TLS encryption (HTTPS), especially if exposing to the internet.
-*   **Network Isolation**: Consider running DDC in an isolated Docker network.
-*   **Regular Updates**: Keep DDC updated to receive security patches.
+*   **Bot Token Protection**: The Discord bot token is encrypted at rest using Fernet symmetric encryption (from the `cryptography` library).
+*   **Key Derivation**: Uses PBKDF2-HMAC-SHA256 with **600,000 iterations** to derive the encryption key from the admin password hash.
+*   **Salt**: A fixed application-level salt (`ddc-salt-for-token-encryption-key-v1`) is used for key derivation.
+*   **Storage**: The encrypted token is stored in `config.json`. Decrypted tokens are cached in memory to avoid repeated decryption.
+*   **Automatic Detection**: The system auto-detects whether a stored token is encrypted or plaintext (Discord tokens have a recognizable format).
 
 ## Discord Security
 
 ### Bot Permissions
-The Bot requires specific Discord permissions to function:
+The bot requires specific Discord permissions to function:
 *   **Read/Send Messages**: To post status updates and respond to commands
 *   **Embed Links**: For rich status displays with embeds
-*   **Use External Emojis**: For custom UI elements (optional, enhances visuals)
+*   **Use External Emojis**: For custom UI elements (optional)
 *   **Manage Messages**: To clean up old status messages (optional but recommended)
 *   **Use Slash Commands**: Required for slash command registration
 
 ### Gateway Intents
-DDC uses `py-cord` and requires the following privileged intents in the Discord Developer Portal:
-*   **Message Content Intent**: May be required depending on your command setup
-*   **Guild Members Intent**: Required if using member count features
-*   **Guilds Intent**: Required for basic guild operations (automatically enabled)
+DDC uses `py-cord` and configures the following intents in `app/bot/factory.py`:
+*   **Members Intent**: Enabled (`intents.members = True`) - required for member-related features
+*   **Message Content Intent**: Enabled (`intents.message_content = True`)
+*   **Presences Intent**: Disabled (`intents.presences = False`)
+*   **Typing Intent**: Disabled (`intents.typing = False`)
+*   All other default intents are enabled via `discord.Intents.default()`
 
-### Command Authorization
-*   **Channel-Based Permissions**: DDC implements granular permission system at the channel level
-*   **Container-Level Permissions**: Each container can have specific allowed actions
-*   **Permission Types**:
-    *   `status` - View container status
-    *   `control` - Start/stop/restart containers
-    *   `logs` - View container logs
-    *   `info` - View container information
-    *   `task` - Create/manage scheduled tasks
-*   **Slash Commands**: DDC uses Discord's application commands for enhanced security and UX
+Both **Members** and **Message Content** are privileged intents and must be enabled in the Discord Developer Portal.
+
+### Discord Admin Users
+*   **Admin System**: DDC has a Discord admin user system managed by `services/admin/admin_service.py`.
+*   **Storage**: Admin user IDs (Discord user IDs) are stored in `config/admins.json` under the `discord_admin_users` key, along with optional `admin_notes`.
+*   **Caching**: Admin user lists are cached in memory with automatic refresh.
+*   **Management**: Admin users can be managed through the Web UI (`/api/admin-users` endpoint).
+
+### Channel Permissions
+*   **Channel-Based Permissions**: DDC implements a per-channel permission system stored in `channels_config.json` under `channel_permissions`.
+*   **Permission Types**: `serverstatus`, `command`, `control`, `schedule`
+*   **Default Permissions**: Configurable default permissions apply to channels without explicit configuration.
+
+### Spam Protection (Discord)
+DDC includes a per-user cooldown system for Discord interactions (`services/infrastructure/spam_protection_service.py`):
+*   **Per-Command Cooldowns**: Each slash command has a configurable cooldown (e.g., `control`: 5s, `serverstatus`: 30s, `restart`: 15s)
+*   **Per-Button Cooldowns**: UI button interactions have separate cooldowns (e.g., `start`: 10s, `stop`: 10s, `restart`: 20s)
+*   **Global Rate Limits**: Configurable maximum commands per minute (default: 20) and buttons per minute (default: 35)
+*   **Configuration**: Stored in `channels_config.json` under the `spam_protection` key; configurable via Web UI
+*   **Auto-Cleanup**: Cooldown entries older than 5 minutes are automatically purged
 
 ## Docker Security
 
 ### Socket Access
-DDC requires access to the Docker Socket (`/var/run/docker.sock`) to control containers.
+DDC requires access to the Docker socket (`/var/run/docker.sock`) to control containers.
+
+*   **Read-Only Mount**: The default `docker-compose.yml` mounts the socket as **read-only** (`:ro`). DDC uses the Docker Python SDK (`docker-py`) to communicate with the daemon, not the Docker CLI.
+*   **No Privileged Mode**: The container does not require `--privileged`.
+*   **`no-new-privileges`**: The default `docker-compose.yml` sets `security_opt: no-new-privileges:true` to prevent privilege escalation within the container.
 
 **Security Implications:**
-*   **Root-Level Access**: This grants the container effectively root-level access to the host system's Docker daemon
-*   **Container Escape**: A compromised DDC container could potentially control other containers or the host
-*   **Privilege Escalation**: Malicious actors could use Docker API to escalate privileges
+*   Even with a read-only bind mount, the Docker socket itself grants control over the Docker daemon (the `:ro` flag restricts the mount point, but the socket API still allows container operations).
+*   A compromised DDC container could potentially control other containers.
 
 **Mitigation Strategies:**
+1.  **Socket Proxy**: Consider using a Docker socket proxy (like `tecnativa/docker-socket-proxy`) to restrict which API calls DDC can make.
+2.  **Network Isolation**: Run DDC in an isolated Docker network.
+3.  **Reverse Proxy with HTTPS**: Never expose port 9374 directly to the internet. Use a reverse proxy with TLS termination.
+4.  **IP Whitelisting / VPN**: Restrict access to trusted networks.
 
-1. **Network Isolation**
-   *   Run DDC in an isolated Docker network
-   *   Use Docker's bridge networking to limit container access
-   *   Consider using Docker socket proxy (like tecnativa/docker-socket-proxy)
+### Non-Root Container
+*   **Dedicated User**: The Dockerfile creates a `ddc` user (UID 1000, GID 1000) and a `docker` group. Application files are owned by `ddc:ddc`.
+*   **Privilege Drop**: The container starts as root only to fix volume permissions (chown for NAS/Unraid compatibility). The entrypoint (`scripts/entrypoint.sh`) then drops privileges to the `ddc` user via `su-exec` before starting the application.
+*   **Configurable UID/GID**: The `PUID` and `PGID` environment variables allow matching the container user to the host volume owner (defaults: 1000/1000). Common NAS values: Unraid 99:100, Synology 1026:100, TrueNAS 568:568.
+*   **Validation**: The entrypoint validates PUID/PGID values (range 1-65534), warns if root (UID 0) is requested, and sanitizes inputs (whitespace, leading zeros).
+*   **Login Shell**: The `ddc` user is created with `/sbin/nologin` as its shell.
 
-2. **Socket Proxy** (Recommended for Production)
-   ```yaml
-   # Example using docker-socket-proxy
-   services:
-     socket-proxy:
-       image: tecnativa/docker-socket-proxy
-       container_name: ddc-socket-proxy
-       environment:
-         - CONTAINERS=1  # Allow container operations
-         - POST=1        # Allow POST requests (start/stop)
-       volumes:
-         - /var/run/docker.sock:/var/run/docker.sock:ro
-       networks:
-         - ddc-network
-
-     ddc:
-       image: ghcr.io/dockerdiscordcontrol/dockerdiscordcontrol:latest
-       environment:
-         - DOCKER_SOCKET=ddc-socket-proxy:2375
-       networks:
-         - ddc-network
-   ```
-
-3. **Firewall Configuration**
-   *   Never expose port 9374 directly to the internet
-   *   Use a reverse proxy with SSL/TLS termination
-   *   Implement IP whitelisting if possible
-   *   Use VPN or SSH tunnel for remote access
-
-4. **Container Permissions**
-   *   DDC runs as user 99:100 (nobody:users) by default on Unraid
-   *   Container has limited capabilities
-   *   No privileged mode required
-
-5. **Access Control**
-   *   Limit which containers DDC can control through the UI
-   *   Use channel permissions to restrict who can perform actions
-   *   Review container action logs regularly
+### Resource Limits
+The default `docker-compose.yml` configures resource constraints:
+*   CPU: limited to 2 cores, with 0.25 core reserved
+*   Memory: limited to 512 MB, with 128 MB reserved
 
 ### Configuration Security
 
 **File Permissions:**
-*   Configuration files should be readable/writable only by DDC container
-*   Recommended: 644 for JSON files, 755 for directories
-*   Token files should never be world-readable
-
-**Backup Security:**
-*   Configuration files may contain encrypted tokens
-*   Backups should be stored securely
-*   Do not commit `config/` directory to version control
-*   Use `.gitignore` to exclude sensitive files
+*   Config and log directories are set to 750 (`chmod -R 750 /app/config /app/logs /app/cached_displays`)
+*   Application directories are set to 755
 
 **Environment Variables:**
-DDC supports environment variables for sensitive configuration:
+DDC uses these security-related environment variables:
+*   `FLASK_SECRET_KEY` - Flask session secret key (strongly recommended to set explicitly)
 *   `DDC_ADMIN_PASSWORD` - Set admin password on first start
-*   `FLASK_SECRET_KEY` - Custom Flask secret key
-*   `DOCKER_SOCKET` - Custom Docker socket path
-*   Never log or expose these variables
+*   `DOCKER_SOCKET` / `DOCKER_HOST` - Custom Docker socket path
+*   `PUID` / `PGID` - Container user/group ID mapping
 
 ## Audit and Monitoring
 
 ### Action Logging
-*   DDC logs all user actions through the Web UI
-*   Action log includes: timestamp, action type, target, source
-*   Accessible via Web UI's action log page
-*   Useful for security audits and troubleshooting
+*   DDC logs user actions through the Web UI via `services/infrastructure/action_logger.py`
+*   Actions are logged with: action type, target, user, source, and details
+*   Accessible via the Web UI action log page (`/action-log`)
+*   Action logs can be downloaded and cleared through the Web UI
 
 ### Security Monitoring
 ```bash
@@ -178,12 +158,15 @@ docker logs ddc | grep "CONTROL\|SAVE\|DELETE"
 docker logs ddc | grep -i "error\|exception\|failed"
 ```
 
-### Regular Security Tasks
-1. **Review Logs**: Check logs weekly for suspicious activity
-2. **Update Regularly**: Keep DDC updated for security patches
-3. **Password Rotation**: Change admin password periodically
-4. **Permission Audit**: Review container and channel permissions
-5. **Backup Verification**: Ensure backups are secure and recoverable
+## Best Practices
+
+*   **Change Default Password**: Always set a secure password during first-time setup at `/setup`.
+*   **Set FLASK_SECRET_KEY**: Always set the `FLASK_SECRET_KEY` environment variable to a strong, persistent value. Without it, a random key is generated on each restart, invalidating all existing sessions.
+*   **Reverse Proxy**: Run DDC behind a reverse proxy (Nginx, Caddy, Traefik) with HTTPS, especially if exposing beyond localhost.
+*   **Network Isolation**: Run DDC in an isolated Docker network.
+*   **Regular Updates**: Keep DDC updated to receive security patches.
+*   **Review Admin Users**: Periodically audit the Discord admin user list.
+*   **No TLS Built-In**: DDC does not handle TLS/HTTPS itself. `SESSION_COOKIE_SECURE` defaults to `False` because no certificate is configured. Use a reverse proxy for HTTPS.
 
 ## Common Security Questions
 
@@ -191,16 +174,16 @@ docker logs ddc | grep -i "error\|exception\|failed"
 A: Not directly. Always use a reverse proxy with HTTPS, and consider additional authentication like Authelia, Authentik, or VPN.
 
 **Q: Can DDC access my host system?**
-A: DDC can only access what the Docker daemon allows. It cannot directly access host files unless they're mounted as volumes.
+A: DDC can only access what the Docker daemon allows. It cannot directly access host files unless they are mounted as volumes.
 
 **Q: What happens if DDC is compromised?**
-A: An attacker could control any container DDC has access to. Use socket proxy and network isolation to limit blast radius.
+A: An attacker could control any container accessible via the Docker socket. Use a socket proxy and network isolation to limit the blast radius.
 
 **Q: How is the bot token protected?**
-A: The token is encrypted using Fernet with PBKDF2 key derivation (260,000 iterations) before storage.
+A: The token is encrypted using Fernet with PBKDF2-HMAC-SHA256 key derivation (600,000 iterations) before storage in `config.json`.
 
 **Q: Should I run DDC as root?**
-A: No. DDC runs as an unprivileged user (99:100) by default. Docker socket access provides necessary privileges.
+A: No. DDC drops privileges to the `ddc` user after initial permission setup. The entrypoint warns strongly if PUID=0 is used.
 
 ## Reporting Security Issues
 
@@ -209,5 +192,3 @@ If you discover a security vulnerability in DDC:
 2. Contact the maintainers privately via GitHub Security Advisories
 3. Provide detailed information about the vulnerability
 4. Allow reasonable time for a fix before public disclosure
-
-Security is a shared responsibility. By following these best practices, you can safely use DDC to manage your Docker containers.

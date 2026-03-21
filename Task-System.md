@@ -1,433 +1,276 @@
-# Task System Guide
+# Task System
 
-DDC includes a flexible task system to automate container management through scheduled actions.
+DDC includes a task scheduling system that automates Docker container actions on configurable schedules. Tasks are managed through interactive Discord UI buttons and the Web UI.
 
 ## Overview
 
-The task system allows you to:
-- **Schedule Actions**: Automatically start, stop, or restart containers
-- **Multiple Schedules**: One-time, daily, weekly, monthly, and yearly tasks
-- **Flexible Timing**: Precise time control and recurrence patterns
-- **Management**: Create, view, edit, and delete tasks via Discord and Web UI
-- **Monitoring**: Track task execution and troubleshoot issues
+The task system provides:
+- **Scheduled container actions**: start, stop, or restart containers automatically
+- **Five recurrence cycles**: once, daily, weekly, monthly, and yearly
+- **Collision detection**: prevents scheduling two tasks for the same container within a 10-minute window
+- **Management via Discord UI buttons**: task creation and deletion through interactive dropdown menus on container status panels
+- **Management via Web UI**: full CRUD operations (create, list, edit, toggle active/inactive, delete)
 
-## Task Types
+## Supported Actions
 
-### 1. One-Time Tasks (`/task_once`)
+The scheduler supports three container actions:
 
-Execute an action at a specific date and time.
+| Action    | Description                 |
+|-----------|-----------------------------|
+| `start`   | Start a stopped container   |
+| `stop`    | Stop a running container    |
+| `restart` | Restart a running container |
 
-**Command:**
-```
-/task_once container_name action date time
-```
+These are defined in `VALID_ACTIONS` in `services/scheduling/scheduler.py`.
 
-**Examples:**
-```
-/task_once minecraft restart 2024-06-15 03:00
-/task_once backup start 2024-12-25 02:30  
-/task_once maintenance stop 2024-07-01 01:00
-```
+## Recurrence Cycles
 
-**Use Cases:**
-- Scheduled maintenance windows
-- One-time server restarts
-- Special event preparations
+| Cycle     | Required Fields                  | Description                        |
+|-----------|----------------------------------|------------------------------------|
+| `once`    | year, month, day, time           | Run exactly once at a specific date and time |
+| `daily`   | time                             | Run every day at the specified time |
+| `weekly`  | weekday, time                    | Run every week on the specified day |
+| `monthly` | day (1-31), time                 | Run every month on the specified day |
+| `yearly`  | month, day, time                 | Run every year on the specified date |
 
-### 2. Daily Tasks (`/task_daily`)
+These are defined in `VALID_CYCLES` in `services/scheduling/scheduler.py`.
 
-Execute an action every day at a specified time.
+## Creating Tasks via Discord
 
-**Command:**
-```
-/task_daily container_name action time
-```
+Task scheduling in Discord is handled entirely through UI buttons on container status panels. There are no slash commands for task creation or deletion.
 
-**Examples:**
-```
-/task_daily backup start 02:00
-/task_daily gameserver restart 06:00
-/task_daily database stop 23:30
-```
+### How to Access
 
-**Use Cases:**
-- Daily backups
-- Regular restarts for stability
-- Scheduled maintenance
+1. Use `/serverstatus` or `/ss` to display container status panels.
+2. Click the **clock** button on a container panel to open the Task Management menu.
+3. The menu presents three buttons:
+   - **Add Task** (green) -- opens a dropdown-based task creation flow
+   - **Delete Tasks** (red) -- shows a panel to delete existing tasks for that container
+   - **Auto-Action** (blue) -- shows auto-actions affecting the container
 
-### 3. Weekly Tasks (`/task_weekly`)
+### Task Creation Flow (Discord)
 
-Execute an action on specific days of the week.
+When you click **Add Task**, a sequential dropdown interface appears:
 
-**Command:**
-```
-/task_weekly container_name action weekday time
-```
+1. **Select Cycle** -- choose once, daily, weekly, monthly, or yearly
+2. **Select Action** -- choose start, stop, or restart
+3. **Select Time** -- pick the execution time (HH:MM, 24-hour format)
+4. **Select Day/Date** -- depending on cycle:
+   - **Daily**: no day selection needed
+   - **Weekly**: pick a weekday (Monday through Sunday)
+   - **Monthly**: pick a day of the month (1-31)
+   - **Yearly**: pick month and day
+   - **Once**: pick year, month, and day
+5. Click **Create Task** (enabled once all required fields are filled)
 
-**Examples:**
-```
-/task_weekly minecraft restart Monday 04:00
-/task_weekly backup start Sunday 01:00
-/task_weekly webserver restart Wednesday 03:30
-```
+The container name is determined automatically from the status panel you clicked.
 
-**Use Cases:**
-- Weekly maintenance schedules
-- Regular server cleanups
-- Coordinated restart schedules
+### Task Deletion (Discord)
 
-### 4. Monthly Tasks (`/task_monthly`)
+Clicking **Delete Tasks** loads all active tasks for that specific container and displays them with delete buttons. Each button is labeled with a cycle abbreviation:
 
-Execute an action on specific days of each month.
+- **O** = Once, **D** = Daily, **W** = Weekly, **M** = Monthly, **Y** = Yearly
 
-**Command:**
-```
-/task_monthly container_name action day time
-```
+### Viewing Tasks (Discord)
 
-**Examples:**
-```
-/task_monthly backup start 1 02:00    # 1st of each month
-/task_monthly minecraft restart 15 04:00  # 15th of each month
-/task_monthly cleanup stop 31 01:00   # Last day of month (when exists)
-```
+The `_impl_schedule_info_command` method supports viewing tasks with these period filters (provided via autocomplete):
 
-**Use Cases:**
-- Monthly system maintenance
-- Periodic full backups
-- Monthly security updates
+- `all` -- all active tasks (default)
+- `next_week` -- tasks due within the next 7 days
+- `next_month` -- tasks due within the next 30 days
+- `today` / `tomorrow` -- listed in autocomplete but handled as "all" in the current implementation
 
-### 5. Yearly Tasks (`/task_yearly`)
+Tasks can also be filtered by container name. Results are displayed in an embed, sorted by next execution time, limited to 15 tasks per page.
 
-Execute an action on specific dates each year.
+### Permission Checks
 
-**Command:**
-```
-/task_yearly container_name action month day time
-```
+Task commands check two levels of permissions:
+1. **Container permissions**: the action (start/stop/restart) must be listed in the container's `allowed_actions` configuration.
+2. **Channel permissions**: the channel must have `schedule` permission enabled in the DDC configuration.
 
-**Examples:**
-```
-/task_yearly gameserver restart January 1 06:00   # New Year restart
-/task_yearly backup start December 24 23:00       # Christmas Eve backup
-/task_yearly maintenance stop July 4 02:00        # Independence Day maintenance
-```
+## Managing Tasks via Web UI
 
-**Use Cases:**
-- Annual maintenance schedules
-- Holiday preparations
-- Yearly system updates
+The Web UI provides a REST API and a task form for full task management. All routes are under `/tasks/` and require authentication.
 
-## Task Management Commands
+### Web UI Endpoints
 
-### View Tasks (`/task_info`)
+| Method   | Route                      | Description                              |
+|----------|----------------------------|------------------------------------------|
+| `GET`    | `/tasks/list`              | Returns all tasks as JSON                |
+| `POST`   | `/tasks/add`               | Creates a new task                       |
+| `GET`    | `/tasks/form`              | Displays the task creation form          |
+| `POST`   | `/tasks/update_status`     | Toggles a task's active/inactive status  |
+| `DELETE` | `/tasks/delete/<task_id>`  | Deletes a task by ID                     |
+| `GET`    | `/tasks/edit/<task_id>`    | Gets task details for editing            |
+| `PUT`    | `/tasks/edit/<task_id>`    | Updates an existing task                 |
 
-Display scheduled tasks with filtering options.
+All endpoints delegate to `TaskManagementService` (`services/web/task_management_service.py`) for business logic.
 
-**Command:**
-```
-/task_info [period]
+### Web UI Task Creation
+
+When creating a task via the Web UI (`POST /tasks/add`), the request body is JSON:
+
+```json
+{
+  "container": "my-container",
+  "action": "restart",
+  "cycle": "daily",
+  "schedule_details": {
+    "time": "03:00"
+  },
+  "timezone_str": "Europe/Berlin",
+  "status": "pending",
+  "description": "Optional description"
+}
 ```
 
-**Periods:**
-- `today` - Tasks for next 24 hours
-- `tomorrow` - Tasks for tomorrow
-- `next_week` - Tasks for next 7 days  
-- `next_month` - Tasks for next 30 days
-- `all` - All active tasks (default)
+The `schedule_details` object varies by cycle:
+- **daily**: `{"time": "HH:MM"}`
+- **weekly**: `{"time": "HH:MM", "day": "monday"}` (or weekday index 0-6)
+- **monthly**: `{"time": "HH:MM", "day": 15}` (day of month, 1-31)
+- **yearly**: `{"time": "HH:MM", "month": 7, "day": 4}`
+- **once**: `{"time": "HH:MM", "year": 2025, "month": 12, "day": 25}`
 
-**Examples:**
-```
-/task_info today       # Today's scheduled tasks
-/task_info next_week   # Upcoming week
-/task_info all         # All active tasks
-```
+## Task Storage
 
-### Delete Tasks (`/task_delete`)
+Tasks are stored as a JSON array in `config/tasks.json`. The file is created automatically if it does not exist.
 
-Remove scheduled tasks by ID.
+### JSON Format
 
-**Command:**
-```
-/task_delete task_id
-```
+Each task is serialized with the following fields:
 
-**Finding Task IDs:**
-- Use `/task_info` to see task IDs
-- IDs are displayed in task listings
-
-**Example:**
-```
-/task_delete 12345
-```
-
-### Interactive Task Management (`/task_delete_panel`)
-
-Open an interactive panel with delete buttons for all active tasks.
-
-**Command:**
-```
-/task_delete_panel
-```
-
-**Features:**
-- Visual task overview
-- One-click deletion
-- Confirmation prompts
-- Real-time updates
-
-## Advanced Scheduling
-
-### Day Selection Notes
-
-Due to Discord's 25-option autocomplete limit, day selection shows a strategic subset:
-- **Shown**: 1-5, 7, 9, 10, 12-15, 17, 18, 20-22, 24-28, 30, 31
-- **Manual Entry**: You can type any valid day number (1-31)
-- **Month Days**: Tasks scheduled for day 31 will skip months with fewer days
-
-### Time Format
-
-**Supported Formats:**
-- `HH:MM` (24-hour format)
-- `HH:MM:SS` (with seconds)
-
-**Examples:**
-- `02:30` - 2:30 AM
-- `14:15` - 2:15 PM
-- `23:59:30` - 11:59:30 PM
-
-**Timezone Handling:**
-- All tasks execute in the server's configured timezone
-- Timezone can be set in Web UI Language & Timezone settings
-- Default timezone: UTC if not configured
-
-### Container Permissions
-
-Tasks respect container permissions:
-- Only actions allowed in container configuration will work
-- Verify container has required permissions (start/stop/restart)
-- Check channel permissions for task commands
-
-### Performance Settings
-
-Task execution is optimized to prevent system overload:
-- **Check Interval**: Default 60 seconds in code (Web UI displays 120s, configurable via `DDC_SCHEDULER_CHECK_INTERVAL`)
-- **Max Concurrent Tasks**: Default 3 simultaneous executions (configurable via `DDC_MAX_CONCURRENT_TASKS`)
-- **Batch Processing**: Tasks processed in batches of 5 (configurable via `DDC_TASK_BATCH_SIZE`)
-
-These settings can be adjusted in the Web UI Advanced Settings section.
-
-## Web UI Task Management
-
-### Viewing Tasks
-
-1. **Access Web UI**: `http://your-server:9374`
-2. **Navigate**: Scroll to "Task Scheduler List" section
-3. **Filter**: Use status filter (Active/Inactive/All)
-4. **Sort**: Tasks are sorted by next execution time
-
-### Task Information
-
-**Task Details Include:**
-- **ID**: Unique task identifier
-- **Container**: Target container name
-- **Action**: Scheduled action (start/stop/restart)
-- **Schedule**: Recurrence pattern and timing
-- **Next Run**: When task will next execute
-- **Status**: Active/Inactive/Expired
-- **Created**: Task creation timestamp
-
-### Task Editing
-
-**Via Web UI:**
-- View complete task details
-- Advanced editing capabilities
-- Bulk operations
-- Export/import functionality
-
-**Via Discord:**
-- Delete tasks with `/task_delete`
-- Interactive management with `/task_delete_panel`
-- Task creation with scheduling commands
-
-## Task Examples
-
-### Game Server Management
-
-**Daily Restart Schedule:**
-```
-/task_daily minecraft restart 06:00
+```json
+{
+  "id": "uuid-string",
+  "container": "container-name",
+  "action": "start|stop|restart",
+  "cycle": "once|daily|weekly|monthly|yearly",
+  "schedule_details": {
+    "time": "HH:MM",
+    "day": null,
+    "month": null,
+    "year": null
+  },
+  "created_at": "2025-06-15T03:00:00+02:00",
+  "created_at_local": "2025-06-15 03:00:00 CEST",
+  "status": "pending|completed",
+  "is_active": true,
+  "_description": "",
+  "_created_by": "username",
+  "_timezone_str": "Europe/Berlin",
+  "_last_run_ts": null,
+  "_next_run_ts": 1750000000.0,
+  "last_run_success": null,
+  "last_run_error": null
+}
 ```
 
-**Weekly Backup:**
-```
-/task_weekly minecraft-backup start Sunday 02:00
-```
+Fields prefixed with `_` are internal metadata. The file is sorted by container name and action for stable diffs.
 
-**Monthly Maintenance:**
-```
-/task_monthly minecraft stop 1 03:00
-/task_once minecraft start 2024-07-01 06:00
-```
+### Caching
 
-### Media Server Automation
+The scheduler uses a `SchedulerRuntime` object (`services/scheduling/runtime.py`) that maintains:
+- **Tasks cache**: in-memory dictionary of task_id to ScheduledTask objects
+- **Container cache**: tasks grouped by container name
+- **File modification tracking**: the file is only re-read from disk when its modification time or size changes
 
-**Nightly Processing:**
-```
-/task_daily plex restart 03:00
-/task_daily sonarr restart 03:30  
-/task_daily radarr restart 04:00
-```
+## Scheduler Service Architecture
 
-**Weekly Cleanup:**
-```
-/task_weekly cleanup-container start Sunday 01:00
-```
+### No APScheduler at Runtime
 
-### Database Maintenance
+Although APScheduler is listed in `requirements.txt`, the task system does **not** use APScheduler for scheduling. Instead, DDC implements its own custom scheduler service as a background daemon thread with an asyncio event loop.
 
-**Daily Backup:**
-```
-/task_daily database-backup start 02:00
-```
+### SchedulerService
 
-**Weekly Full Backup:**
-```
-/task_weekly database stop Saturday 23:00
-/task_weekly backup-full start Sunday 00:00
-/task_weekly database start Sunday 01:00
-```
+Defined in `services/scheduling/scheduler_service.py`, the `SchedulerService` class:
 
-### Development Environment
+1. **Runs as a daemon thread** that starts during bot startup (`app/bot/startup_steps/scheduler.py`).
+2. **Creates its own asyncio event loop** in the background thread (attempts to use `uvloop` if available).
+3. **Polls on a configurable interval** (default: 60 seconds) to find and execute due tasks.
 
-**Workday Startup:**
-```
-/task_weekly dev-env start Monday 08:00
-/task_weekly dev-env start Tuesday 08:00
-/task_weekly dev-env start Wednesday 08:00
-/task_weekly dev-env start Thursday 08:00
-/task_weekly dev-env start Friday 08:00
-```
+### Execution Flow
 
-**Workday Shutdown:**
-```
-/task_weekly dev-env stop Monday 18:00
-/task_weekly dev-env stop Tuesday 18:00
-/task_weekly dev-env stop Wednesday 18:00
-/task_weekly dev-env stop Thursday 18:00
-/task_weekly dev-env stop Friday 18:00
-```
+Each check cycle follows this sequence:
 
-## Technical Implementation
+1. Load all tasks from `config/tasks.json` (with file-change detection to avoid unnecessary reloads).
+2. Filter to only active tasks (`is_active == True`).
+3. For each active task, check if `next_run_ts` falls within the current time window. The window is `CHECK_INTERVAL * 1.5` seconds (default: 90 seconds) to avoid missing tasks due to scheduler delays.
+4. Skip tasks already in the active execution set (prevents duplicate runs).
+5. Process due tasks in batches of `TASK_BATCH_SIZE` (default: 5), respecting `MAX_CONCURRENT_TASKS` (default: 3).
+6. Execute each task via `docker_action_service_first()`, which calls the Docker API. Execution has a 60-second timeout with one retry at 1.5x timeout.
+7. After execution:
+   - **One-time tasks**: marked as `completed`, set `is_active = False`, `next_run_ts = None`.
+   - **Recurring tasks**: `calculate_next_run()` is called to set the next execution timestamp, status reset to `pending`.
+8. Results are logged to the User Action Log.
 
-### Task Storage
+### Dynamic Sleep Interval
 
-Tasks are stored in JSON format with the following structure:
-- **task_id**: Unique identifier for each task
-- **container_name**: Target container for the action
-- **action**: Container action (start, stop, restart)
-- **cycle**: Task type (once, daily, weekly, monthly, yearly)
-- **schedule_details**: Timing configuration (time, date, weekday, etc.)
-- **status**: Current state (pending, running, completed, failed)
-- **created_at**: Task creation timestamp
-- **next_run**: Calculated next execution time
+The sleep between check cycles is dynamically adjusted:
+- **Base interval**: `CHECK_INTERVAL` (default 60 seconds).
+- If the last check took more than 5 seconds, the interval doubles (up to 300 seconds).
+- If `MAX_CONCURRENT_TASKS` are already running, 30 seconds are added (up to 180 seconds).
+- On error, the interval doubles (up to 300 seconds) to prevent error loops.
 
-### Scheduler Service
+### Configuration Settings
 
-The scheduler runs as a background thread with these characteristics:
-- **Daemon Thread**: Automatically terminates with main process
-- **Check Loop**: Periodically scans for due tasks
-- **Concurrent Limiting**: Prevents system overload by limiting simultaneous executions
-- **Error Recovery**: Failed tasks are logged but don't crash the scheduler
+| Setting                          | Default | Description                                    |
+|----------------------------------|---------|------------------------------------------------|
+| `DDC_SCHEDULER_CHECK_INTERVAL`   | `60`    | Seconds between task check cycles              |
+| `DDC_MAX_CONCURRENT_TASKS`       | `3`     | Maximum tasks executing simultaneously         |
+| `DDC_TASK_BATCH_SIZE`            | `5`     | Tasks processed per batch                      |
 
-### Task Execution Flow
+These can be set via:
+1. `advanced_settings` in the DDC configuration (Web UI Advanced Settings)
+2. Environment variables (fallback)
 
-1. Scheduler checks for tasks due within current time window
-2. Tasks are sorted by priority and next execution time
-3. Available task slots checked against concurrent limit
-4. Tasks executed via Docker API with timeout protection
-5. Results logged and task state updated
-6. Next execution time calculated for recurring tasks
+### Collision Detection
 
-## Troubleshooting Tasks
+Before adding or updating a task, `check_task_time_collision()` checks whether another task for the **same container** is already scheduled within a 10-minute window (`MIN_TASK_INTERVAL_SECONDS = 600`). Collisions are checked only per-container, not globally.
+
+## Time and Timezone Handling
+
+- All times are entered in **HH:MM** (24-hour) format.
+- Tasks are calculated and executed in the server's configured timezone, read from `config.timezone` (default: `Europe/Berlin`).
+- Timezone objects are cached via `SchedulerRuntime` for performance.
+- The `parse_time_string()` function also accepts alternative formats (e.g., `HH.MM`, `I:MM PM`) as fallbacks, and a bare number like `14` is interpreted as `14:00`.
+
+## System Tasks
+
+The scheduler also manages internal system tasks (prefixed with `SYSTEM_`). These are hard-coded, never saved to `tasks.json`, and always injected when tasks are loaded. Currently, the only system task is `SYSTEM_DONATION_MESSAGE` for periodic donation reminder messages.
+
+## Key Source Files
+
+| File | Description |
+|------|-------------|
+| `services/scheduling/scheduler.py` | `ScheduledTask` class, task CRUD, execution, validation, parsing |
+| `services/scheduling/scheduler_service.py` | `SchedulerService` background daemon, check loop, batch execution |
+| `services/scheduling/runtime.py` | `SchedulerRuntime` shared state, caching, file tracking |
+| `services/scheduling/schedule_helpers.py` | Validation and creation helpers used by Discord command handlers |
+| `cogs/scheduler_commands.py` | `ScheduleCommandsMixin` with implementation methods for schedule operations |
+| `cogs/status_info_integration.py` | Discord UI buttons (`AddTaskButton`, `DeleteTasksButton`, `TaskCreationView`) |
+| `cogs/autocomplete_handlers.py` | Autocomplete for container, action, cycle, time, weekday, month, day, year |
+| `app/blueprints/tasks_bp.py` | Flask routes for Web UI task management |
+| `services/web/task_management_service.py` | Business logic service for Web UI task operations |
+| `app/bot/startup_steps/scheduler.py` | Bot startup step that launches the scheduler service |
+
+## Troubleshooting
 
 ### Task Not Executing
 
-**Common Causes:**
-1. **Container Permissions**: Action not allowed in container config
-2. **Channel Permissions**: No task permission in current channel
-3. **Container Status**: Container in wrong state for action (e.g., trying to stop already-stopped container)
-4. **Timing Issues**: System clock or timezone problems
-5. **Concurrent Limit**: Max concurrent tasks already running
+1. **Check `is_active`**: the task must have `is_active: true` in `tasks.json`.
+2. **Check container permissions**: the action must be in the container's `allowed_actions` list.
+3. **Check `next_run_ts`**: if null, the next execution time could not be calculated (invalid date, past one-time task).
+4. **Check for collisions**: another task for the same container within 10 minutes will block creation.
+5. **Check concurrent limit**: if 3 tasks are already running, additional tasks are deferred to the next cycle.
+6. **Review logs**: the scheduler logs detailed information at DEBUG level. Look for messages from `ddc.scheduler_service` and `scheduler`.
 
-**Solutions:**
-1. **Check Permissions**: Verify container and channel permissions in config
-2. **Review Logs**: Enable scheduler debug mode in Web UI
-3. **Test Manually**: Try action manually first with Discord commands
-4. **Check Timing**: Verify system timezone matches Web UI timezone setting
-5. **Check Load**: View scheduler stats to see if concurrent limit is reached
+### Expired One-Time Tasks
 
-### Task Debugging
+One-time tasks whose `next_run_ts` is in the past are automatically deactivated (`is_active = False`) when viewed via the info command. Completed one-time tasks have `status: "completed"` and `is_active: false`.
 
-**Enable Debug Mode:**
-1. Access Web UI at `http://your-server:9374`
-2. Navigate to Advanced Settings
-3. Find "Scheduler Debug Mode" option
-4. Enable and save configuration
-5. Monitor container logs for detailed task information
+### Task File Issues
 
-**Debug Information Includes:**
-- Task loading and validation messages
-- Execution attempts with timestamps
-- Error details and stack traces
-- Performance metrics (execution time, queue depth)
-- Concurrent task tracking
-
-### Task Status Issues
-
-**Inactive Tasks:**
-- Tasks become inactive if target container is removed from configuration
-- Tasks with past dates (one-time) become expired after execution
-- Check task list for status indicators and inactive/expired flags
-- Inactive tasks are retained for audit purposes but won't execute
-
-**Missing Tasks:**
-- Verify task was created successfully (check for confirmation message)
-- Use `/task_info all` to see all active tasks
-- Review action logs in Web UI for creation/deletion events
-- Check task JSON file directly: `config/tasks/scheduled_tasks.json`
-
-**Tasks Skipping Executions:**
-- If scheduler was offline during scheduled time, one-time tasks may be missed
-- Recurring tasks will execute at next scheduled time
-- Check scheduler uptime in Web UI diagnostics
-- Consider reducing `CHECK_INTERVAL` for more precise scheduling
-
-## Best Practices
-
-### Scheduling Strategy
-
-1. **Avoid Conflicts**: Don't schedule conflicting actions
-2. **Stagger Operations**: Space out resource-intensive tasks
-3. **Consider Dependencies**: Order tasks logically
-4. **Test First**: Verify tasks work before scheduling
-
-### Maintenance
-
-1. **Regular Review**: Periodically review active tasks
-2. **Clean Up**: Remove obsolete or expired tasks  
-3. **Monitor Execution**: Check logs for failed tasks
-4. **Update Schedules**: Adjust timing as needed
-
-### Security
-
-1. **Channel Permissions**: Restrict task commands to admin channels
-2. **Container Permissions**: Only allow necessary actions
-3. **Monitor Changes**: Track task creation/deletion in action logs
-4. **Audit Regularly**: Review task list for unauthorized entries
-
-## Next Steps
-
-- [⚙️ Configuration](Configuration) - Configure container permissions
-- [Performance](Performance-and-Architecture) - Optimize task performance
-- [Troubleshooting](Troubleshooting) - Resolve task issues 
+If `config/tasks.json` becomes corrupted or contains invalid entries, the scheduler:
+- Filters out invalid tasks on load (tasks that fail `is_valid()`)
+- Saves the cleaned list back to the file
+- Logs the number of removed tasks

@@ -1,10 +1,10 @@
 # Configuration Guide
 
-DDC uses a hierarchical configuration system with multiple layers for maximum flexibility:
+DDC uses a layered configuration system with three priority tiers:
 
-**Priority Order:** Web UI Config Files > Environment Variables > Default Values
+**Priority Order:** Web UI / Config Files > Environment Variables > Hardcoded Defaults
 
-This means values configured via the Web UI take precedence over environment variables, which in turn override hardcoded defaults.
+Values saved via the Web UI (stored in JSON files) take precedence over environment variables, which in turn override hardcoded defaults.
 
 ## Quick Start Configuration
 
@@ -14,36 +14,36 @@ This means values configured via the Web UI take precedence over environment var
 2. **First-time login:**
    - Username: `admin`
    - Password: `setup`
-3. **Change password immediately** after first login
+3. You will be redirected to the `/setup` page to set your admin password
 
 ### Step 2: Configure Bot Credentials
 
-1. Go to **Configuration** section in Web UI
+1. Go to the **Configuration** page in the Web UI
 2. Enter your **Discord Bot Token** (from [Discord Bot Setup](Discord-Bot-Setup))
 3. Enter your **Guild ID** (Discord server ID)
-4. Select **Language** (English, German, or French)
+4. Select **Language** (`en`, `de`, or `fr`)
 5. Set **Timezone** for scheduling features
 6. Click **Save**
 
 ### Step 3: Add Containers
 
-1. Go to **Container Management** section
-2. Click **Add Container**
-3. Configure each container:
-   - **Container Name**: Exact Docker container name
-   - **Display Name**: Name shown in Discord
-   - **Allowed Actions**: Select start, stop, restart
-   - **Active**: Check to make visible in Discord
-   - **Order**: Display order (lower numbers first)
-4. Click **Save**
+1. On the **Configuration** page, the **Container Management** section lists all Docker containers detected on the host
+2. Check the **Active** checkbox for each container you want to manage via Discord
+3. Set a **Display Name** for each container
+4. Select allowed actions per container: **Status**, **Start**, **Stop**, **Restart**
+5. Set the **Order** (lower numbers appear first in Discord)
+6. Click **Save**
 
 ### Step 4: Configure Channels
 
-1. Go to **Channel Configuration** section
-2. Add Discord channel IDs where bot should respond
-3. Set permissions for each channel
-4. Configure auto-refresh settings if desired
-5. Click **Save**
+1. On the **Configuration** page, add Discord channels in two categories:
+   - **Status Channels**: read-only channels that show server status (serverstatus command only)
+   - **Control Channels**: full-access channels (serverstatus, control, schedule, info commands)
+2. For each channel, configure:
+   - Channel ID
+   - Channel name (label)
+   - Auto-refresh and inactivity timeout settings
+3. Click **Save**
 
 ## Environment Variables
 
@@ -53,40 +53,36 @@ Environment variables are set in your `docker-compose.yml` or `.env` file.
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `FLASK_SECRET_KEY` | **REQUIRED** - Session encryption key (64 chars) | Generate with `openssl rand -hex 32` |
-| `ENV_FLASK_SECRET_KEY` | Internal reference (auto-set to same value) | Same as `FLASK_SECRET_KEY` |
+| `FLASK_SECRET_KEY` | Session encryption key for the web UI. Generate with `openssl rand -hex 32` | 64-character hex string |
+| `ENV_FLASK_SECRET_KEY` | Set to the same value as `FLASK_SECRET_KEY` (used by Supervisor) | Same as `FLASK_SECRET_KEY` |
 
 ### Optional Configuration Variables
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DISCORD_BOT_TOKEN` | None | Discord bot token (can also set via Web UI) |
-| `DDC_ADMIN_PASSWORD` | None | Initial web UI password. If not set, use `admin/setup` |
-| `TZ` | `Europe/Berlin` | Container timezone for scheduling |
+| `DISCORD_BOT_TOKEN` | None | Discord bot token (can also be set via Web UI; Web UI value takes precedence) |
+| `DDC_ADMIN_PASSWORD` | None | Sets the initial web UI password on first run. Only applied when no password hash is configured or the current hash matches the old default `admin` |
+| `TZ` | `Europe/Berlin` | Container timezone, used by the bot for scheduling and log timestamps |
 
 ### Docker Socket Configuration
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker socket URL |
-| `ENV_DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Docker socket path |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Docker daemon URL |
+| `ENV_DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Docker socket path (used in web UI) |
 | `DOCKER_SOCKET` | `unix:///var/run/docker.sock` | Alternative Docker socket path |
 
-**Note:** Multiple socket variables ensure compatibility across different parts of the application.
+### Web Server Settings
 
-### Gunicorn Web Server Settings
+Production uses **Waitress** (not Gunicorn). The `run.py` entry point starts Waitress with 4 threads on port 9374. Development scripts use **Gunicorn** with gevent workers.
 
-Configure the internal web server performance:
+The Waitress configuration is hardcoded in `run.py` -- there are no environment variables for tuning it. Gunicorn is only used in the development `scripts/start.sh` and `scripts/start_webui.sh`.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GUNICORN_WORKERS` | `1` | Worker processes (optimized for low RAM) |
-| `GUNICORN_TIMEOUT` | `45` | Request timeout in seconds |
-| `GUNICORN_MAX_REQUESTS` | `300` | Requests before worker recycle |
-| `GUNICORN_MAX_REQUESTS_JITTER` | `30` | Random jitter for worker recycling |
-| `GUNICORN_LOG_LEVEL` | `info` | Log level: `debug`, `info`, `warning`, `error` |
+| `DDC_WEB_PORT` | `5000` | Internal web server port (used by `app/web_ui.py` for the Flask dev server; production Waitress always binds to 9374) |
 
-### Discord Bot Advanced Settings
+### Discord Bot Retry Settings
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -94,8 +90,6 @@ Configure the internal web server performance:
 | `DDC_TOKEN_MAX_RETRIES` | `0` | Max retries for token validation (0 = infinite) |
 
 ### Live Logs Feature Settings
-
-Control the live log streaming feature:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -106,6 +100,39 @@ Control the live log streaming feature:
 | `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of refreshes per session |
 | `DDC_LIVE_LOGS_AUTO_START` | `false` | Auto-start logs on container view |
 
+### Advanced / Performance Tuning Settings
+
+These can be set as environment variables or configured in the Web UI under **Advanced Settings** (stored in `advanced_settings` inside `web_config.json`). The Web UI value takes precedence over the environment variable.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_DOCKER_CACHE_DURATION` | `30` | Container list cache TTL in seconds |
+| `DDC_DOCKER_QUERY_COOLDOWN` | `2` | Minimum seconds between Docker API requests |
+| `DDC_DOCKER_MAX_CACHE_AGE` | `300` | Maximum age for container data before forced update (seconds) |
+| `DDC_ENABLE_BACKGROUND_REFRESH` | `true` | Enable background container status refresh |
+| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | Background refresh interval in seconds |
+| `DDC_BACKGROUND_REFRESH_LIMIT` | `50` | Maximum containers to refresh per cycle |
+| `DDC_BACKGROUND_REFRESH_TIMEOUT` | `30` | Timeout per background refresh cycle (seconds) |
+| `DDC_MAX_CONTAINERS_DISPLAY` | `100` | Maximum containers shown in the UI |
+| `DDC_SCHEDULER_CHECK_INTERVAL` | `120` | Scheduler check interval in seconds |
+| `DDC_MAX_CONCURRENT_TASKS` | `3` | Maximum concurrent scheduled tasks |
+| `DDC_TASK_BATCH_SIZE` | `5` | Tasks processed per scheduler batch |
+| `DDC_FAST_STATS_TIMEOUT` | `10` | Timeout for fast Docker stats queries (seconds) |
+| `DDC_SLOW_STATS_TIMEOUT` | `30` | Timeout for slow Docker stats queries (seconds) |
+| `DDC_CONTAINER_LIST_TIMEOUT` | `15` | Timeout for Docker container list queries (seconds) |
+
+### Internal / Debug Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DDC_DISABLE_GC_FREEZE` | `false` | Disable GC freeze optimization at startup |
+| `DDC_CONFIG_DIR` | `/app/config` | Override config directory path |
+| `DDC_SCHEDULER_CONFIG_DIR` | (project root `/config`) | Override scheduler config directory |
+| `DDC_PROGRESS_DATA_DIR` | `config/progress` | Override mech progress data directory |
+| `DDC_PROGRESS_MEMBER_COUNT_PATH` | (auto) | Override member count data file path |
+| `DDC_LOG_LEVEL` | (not set) | Override log level for tests |
+| `HOST_IP` / `UNRAID_IP` / `SERVER_IP` | None | Host IP for port diagnostics |
+
 ## Configuration Files
 
 Configuration is stored in JSON files in the `/app/config` directory (mounted as a Docker volume).
@@ -114,55 +141,120 @@ Configuration is stored in JSON files in the `/app/config` directory (mounted as
 
 ```
 config/
-├── config.json                    # Main configuration (consolidated v2.0)
-├── admins.json                    # Admin user management
-├── mech_state.json                # Mech evolution state
-├── server_order.json              # Container display order
+├── config.json                    # Main configuration (system settings, auth, heartbeat)
+├── auth.json                      # Bot token and encryption flag
+├── web_ui.json                    # Web UI settings (password hash, session timeout)
+├── docker_settings.json           # Docker socket path and API settings
+├── server_order.json              # Container display order list
 ├── tasks.json                     # Scheduled tasks
+├── admins.json                    # Discord admin user IDs
+├── mech_state.json                # Mech display state per channel
+├── evolution_mode.json            # Mech evolution mode settings
 ├── update_status.json             # Update notification status
 ├── containers/                    # Container-specific configurations
-│   ├── {container_name}.json     # Individual container settings
+│   ├── {container_name}.json     # One file per managed container
 │   └── ...
-├── channels/                      # Channel-specific permissions
-│   ├── {channel_id}.json         # Individual channel config
+├── channels/                      # Channel-specific configurations
+│   ├── default.json              # Default channel permission template
+│   ├── {channel_id}.json         # One file per configured Discord channel
 │   └── ...
-├── info/                          # Container info cache
-│   ├── {container_name}.json     # Cached container details
-│   └── ...
+├── info/                          # (Created by Dockerfile, reserved for container info cache)
 ├── progress/                      # Mech evolution progress data
-│   └── mech_progress.json
-└── tasks/                         # Scheduled task definitions
-    └── scheduled_tasks.json
+│   ├── events.jsonl              # Global append-only event log
+│   ├── config.json               # Progress service config (bins, requirements, decay)
+│   ├── member_count.json         # Cached status-channel member count
+│   └── snapshots/                # Consolidated state per mech
+│       └── {mech_id}.json
+└── tasks/                         # (Created by Dockerfile, reserved for task data)
 ```
 
-**Note**: In v2.0, settings that were previously in separate files (`auth.json`, `web_ui.json`, `docker_settings.json`) are now consolidated into the main `config.json` file for simplified configuration management.
+### Modular Configuration System
 
-### Main Configuration Files
+DDC uses a **modular configuration** architecture. On startup, the `ConfigLoaderService` checks whether "real modular" files exist (individual files in `channels/` and `containers/` directories). If they do, it loads from those files. If not, it falls back to a "virtual modular" mode that reads from legacy single-file configs (`bot_config.json`, `docker_config.json`, `web_config.json`, `channels_config.json`).
 
-#### config.json
-Main system configuration (managed via Web UI):
+**Migration is automatic.** When DDC starts and detects legacy files without a real modular structure, the `ConfigMigrationService` performs an automatic migration:
+
+1. Creates a backup of all JSON files in a timestamped `backup_*` directory
+2. Splits legacy files into the modular structure
+3. Removes legacy files after successful migration
+
+Legacy files that are cleaned up after migration: `bot_config.json`, `docker_config.json`, `web_config.json`, `channels_config.json`, `heartbeat.json`.
+
+### Main Configuration File: config.json
+
+The main `config.json` stores system-level settings:
 
 ```json
 {
   "language": "en",
   "timezone": "Europe/Berlin",
-  "guild_id": "your_discord_server_id",
-  "bot_token": "encrypted_token_here",
-  "web_ui_password_hash": "hashed_password"
+  "guild_id": "123456789012345678",
+  "bot_token": "encrypted_token_string",
+  "web_ui_password_hash": "pbkdf2:sha256:600000$salt$hash",
+  "heartbeat": {
+    "enabled": false,
+    "ping_url": "",
+    "interval": 5
+  },
+  "channel_permissions": { ... },
+  "system_logs": {
+    "level": "INFO",
+    "max_file_size_mb": 10,
+    "backup_count": 5,
+    "enable_debug": false
+  }
 }
 ```
 
-**Fields:**
-- `language`: Bot language (`en`, `de`, `fr`)
-- `timezone`: Timezone string (e.g., `Europe/Berlin`, `America/New_York`)
+**Key fields:**
+- `language`: Bot language (`en`, `de`, `fr`). Default: `en`
+- `timezone`: Timezone string (e.g., `Europe/Berlin`). Default: `UTC`
 - `guild_id`: Discord server (guild) ID
-- `bot_token`: Encrypted Discord bot token (Fernet encryption with PBKDF2 key derivation)
-- `web_ui_password_hash`: Hashed admin password (PBKDF2-SHA256 with 600,000 iterations)
-- `docker_socket`: Docker socket path (default: `/var/run/docker.sock`)
-- `spam_protection`: Rate limiting and cooldown settings
-- `advanced_settings`: Cache durations, timeouts, and performance tuning
+- `bot_token`: Encrypted Discord bot token (see [Token Encryption](#token-encryption))
+- `web_ui_password_hash`: Hashed admin password (see [Password Hashing](#password-hashing))
+- `heartbeat`: Status Watchdog configuration (external ping URL for uptime monitoring)
+- `channel_permissions`: Denormalized copy of channel configs (kept in sync by `ChannelConfigService`)
 
-**v2.0 Consolidation**: All settings are stored in `config.json`. Previous versions used separate files (`auth.json`, `docker_settings.json`, `web_ui.json`) which are no longer used.
+**Critical field protection:** When saving, `config_service.py` merges with the existing file to prevent accidental loss of `bot_token`, `guild_id`, and `encrypted_bot_token`.
+
+### auth.json
+
+Stores bot token and encryption flag (created during migration):
+
+```json
+{
+  "bot_token": "encrypted_token_string",
+  "encryption_enabled": true
+}
+```
+
+### web_ui.json
+
+Stores Web UI authentication and session settings:
+
+```json
+{
+  "web_ui_user": "admin",
+  "web_ui_password_hash": "pbkdf2:sha256:600000$salt$hash",
+  "admin_enabled": true,
+  "session_timeout": 3600,
+  "donation_disable_key": "",
+  "scheduler_debug_mode": false
+}
+```
+
+### docker_settings.json
+
+Stores Docker connection and behavior settings:
+
+```json
+{
+  "docker_socket_path": "/var/run/docker.sock",
+  "container_command_cooldown": 5,
+  "docker_api_timeout": 30,
+  "max_log_lines": 50
+}
+```
 
 ### Container Configuration
 
@@ -170,30 +262,40 @@ Each container is stored in `config/containers/{container_name}.json`:
 
 ```json
 {
-  "name": "container_name",
+  "docker_name": "my_container",
+  "name": "my_container",
+  "container_name": "my_container",
   "display_name": "My Container",
   "active": true,
   "order": 1,
-  "allowed_actions": ["start", "stop", "restart", "status"],
-  "info_enabled": true,
-  "show_ip": true,
-  "custom_ip": "192.168.1.100",
-  "custom_port": "8080",
-  "custom_text": "Additional info text"
+  "allowed_actions": ["status", "start", "stop", "restart"],
+  "allow_detailed_status": true,
+  "enabled": false,
+  "show_ip": false,
+  "custom_ip": "",
+  "custom_port": "",
+  "custom_text": "",
+  "protected_enabled": false,
+  "protected_content": "",
+  "protected_password": ""
 }
 ```
 
 **Fields:**
-- `name`: Docker container name (must match exactly)
+- `docker_name` / `name` / `container_name`: Docker container name (must match exactly, case-sensitive). All three fields are kept for compatibility
 - `display_name`: Name shown in Discord
-- `active`: Whether container appears in Discord
-- `order`: Display order (lower numbers appear first)
-- `allowed_actions`: Array of allowed operations
-- `info_enabled`: Enable `/info` command for this container
-- `show_ip`: Display IP address in info
+- `active`: Whether container appears in Discord. **Only active containers are loaded by the bot**
+- `order`: Display order (lower numbers appear first; default 999)
+- `allowed_actions`: Array of permitted operations: `status`, `start`, `stop`, `restart`
+- `allow_detailed_status`: Enable detailed status view (default: `true`)
+- `enabled`: Enable the `/info` command for this container
+- `show_ip`: Show IP address in info display
 - `custom_ip`: Override auto-detected IP
 - `custom_port`: Port to display in info
 - `custom_text`: Additional information text
+- `protected_enabled`: Enable password-protected info section
+- `protected_content`: Content visible only after password entry (max 250 chars)
+- `protected_password`: Password for protected content (max 60 chars)
 
 ### Channel Configuration
 
@@ -202,136 +304,159 @@ Each channel is stored in `config/channels/{channel_id}.json`:
 ```json
 {
   "channel_id": "123456789012345678",
-  "commands_enabled": ["serverstatus", "control", "info"],
-  "auto_refresh_enabled": true,
-  "refresh_interval": 5,
-  "recreate_on_inactivity": true,
-  "inactivity_timeout": 30,
-  "spam_protection": {
-    "enabled": true,
-    "cooldown": 5,
-    "max_requests_per_minute": 10
-  }
+  "name": "my-status-channel",
+  "commands": {
+    "serverstatus": true,
+    "ss": true,
+    "control": false,
+    "schedule": false,
+    "info": false
+  },
+  "post_initial": false,
+  "enable_auto_refresh": true,
+  "update_interval_minutes": 10,
+  "recreate_messages_on_inactivity": true,
+  "inactivity_timeout_minutes": 10
 }
 ```
 
 **Fields:**
-- `channel_id`: Discord channel ID
-- `commands_enabled`: Array of allowed commands
-- `auto_refresh_enabled`: Enable automatic status updates
-- `refresh_interval`: Minutes between updates
-- `recreate_on_inactivity`: Recreate message if inactive
-- `inactivity_timeout`: Minutes before recreating
-- `spam_protection`: Rate limiting settings
+- `channel_id`: Discord channel ID (17-19 digit number)
+- `name`: Human-readable channel label
+- `commands`: Object controlling which slash commands are enabled in this channel
+  - `serverstatus` / `ss`: Show server status overview
+  - `control`: Allow container start/stop/restart
+  - `schedule`: Allow scheduled task management
+  - `info`: Allow container info command
+- `post_initial`: Post a status message immediately when the bot starts
+- `enable_auto_refresh`: Automatically refresh the status message
+- `update_interval_minutes`: Minutes between auto-refresh updates
+- `recreate_messages_on_inactivity`: Recreate the status message if it becomes inactive
+- `inactivity_timeout_minutes`: Minutes of inactivity before recreating
+
+**Channel types in the Web UI:**
+- **Status Channels**: `serverstatus` and `ss` enabled; `control`, `schedule`, `info` disabled
+- **Control Channels**: All commands enabled
+
+**Default channel permissions** (from `channels/default.json` or hardcoded defaults):
+
+```json
+{
+  "commands": {
+    "serverstatus": true,
+    "command": false,
+    "control": false,
+    "schedule": false
+  },
+  "post_initial": false,
+  "update_interval_minutes": 10,
+  "inactivity_timeout_minutes": 10,
+  "enable_auto_refresh": true,
+  "recreate_messages_on_inactivity": true
+}
+```
+
+### admins.json
+
+Stores Discord user IDs that have admin privileges for bot commands:
+
+```json
+{
+  "admin_user_ids": ["123456789012345678"]
+}
+```
+
+### tasks.json
+
+Stores scheduled tasks (start/stop/restart on a schedule):
+
+```json
+[
+  {
+    "id": "task_uuid",
+    "container_name": "my_container",
+    "action": "restart",
+    "cycle": "daily",
+    "time": "03:00",
+    "enabled": true
+  }
+]
+```
+
+### server_order.json
+
+Stores the display order of containers:
+
+```json
+{
+  "server_order": ["container_a", "container_b", "container_c"]
+}
+```
 
 ## Web UI Configuration
 
 All settings are accessible via the Web UI at `http://your-server:9374`.
 
-### System Settings Page
+### Configuration Page
 
-**Location:** Configuration → System Settings
+The main configuration page contains:
 
-- **Language**: Select bot language (affects Discord UI)
-- **Timezone**: Set timezone for scheduling
-- **Guild ID**: Discord server ID
-- **Bot Token**: Discord bot token (encrypted on save)
-
-### Container Management Page
-
-**Location:** Configuration → Container Management
-
-Add and configure containers:
-
-1. **Add New Container:**
-   - Click "Add Container"
-   - Fill in container details
-   - Select allowed actions
-   - Set display order
-   - Mark as active
-
-2. **Edit Container:**
-   - Click container name
-   - Modify settings
-   - Save changes
-
-3. **Delete Container:**
-   - Click delete icon
-   - Confirm deletion
-
-### Channel Configuration Page
-
-**Location:** Configuration → Channel Configuration
-
-Configure Discord channels:
-
-1. **Add Channel:**
-   - Enter channel ID
-   - Select allowed commands
-   - Configure auto-refresh
-   - Set spam protection
-
-2. **Edit Channel:**
-   - Click channel ID
-   - Modify settings
-   - Save changes
+1. **Bot Credentials**: Language, timezone, guild ID, bot token
+2. **Status Watchdog (Heartbeat)**: External ping URL for uptime monitoring services
+3. **Container Management**: Table of all Docker containers with active toggle, display name, allowed actions, order, and info settings
+4. **Status Channels**: Configure read-only Discord channels for server status
+5. **Control Channels**: Configure full-access Discord channels
+6. **Scheduled Tasks**: Create and manage automated container actions
+7. **Advanced Settings**: Performance tuning (cache durations, timeouts, refresh intervals)
+8. **Donation Settings**: Donation key to disable donation prompts
 
 ### Settings Page
 
-**Location:** Settings
+**Location:** Settings (gear icon)
 
-- **Change Password**: Update admin password
+- **Change Password**: Update admin password (hashed with PBKDF2-SHA256, 600,000 iterations)
 - **Session Settings**: Configure session timeout
-- **Advanced Settings**: Donation key, scheduler debug
-- **Security Audit**: View security recommendations
+- **Advanced Settings**: Donation key, scheduler debug mode
+- **Security Audit**: View security recommendations (checks Flask secret key, password strength, etc.)
 
 ## Advanced Configuration
 
 ### Token Encryption
 
-Discord bot tokens are encrypted using industry-standard cryptography:
+Discord bot tokens are encrypted at rest using industry-standard cryptography:
 
-- **Algorithm**: Fernet (AES-128 CBC mode)
+- **Algorithm**: Fernet (AES-128 in CBC mode with HMAC-SHA256 authentication)
 - **Key Derivation**: PBKDF2-HMAC-SHA256
-- **Iterations**: 260,000
-- **Salt**: Unique per installation
+- **Iterations**: 600,000
+- **Salt**: Static per-installation salt (`ddc-salt-for-token-encryption-key-v1`)
 
 **How it works:**
-1. You enter bot token in Web UI
-2. Token is encrypted using your admin password
-3. Encrypted token is stored in `config.json`
-4. Token is decrypted on bot startup
+1. You enter the bot token in the Web UI
+2. The token is encrypted using a key derived from your admin password hash
+3. The encrypted token is stored in `config.json` (and `auth.json`)
+4. On bot startup, the token is decrypted using the stored password hash
 
-**Security Notes:**
-- Never share your admin password
-- If you change admin password, bot token must be re-entered
-- Encrypted tokens cannot be recovered without the password
+**Important:** If you change your admin password, the bot token must be re-entered because the encryption key is derived from the password hash.
 
 ### Password Hashing
 
-Admin passwords use PBKDF2-SHA256 hashing:
+Admin passwords are hashed using Werkzeug's `generate_password_hash` with:
 
 - **Algorithm**: PBKDF2-SHA256
 - **Iterations**: 600,000
 - **Salt**: Random per password
+- **Format**: `pbkdf2:sha256:600000$<salt>$<hash>`
+
+The hash is explicitly set with `method="pbkdf2:sha256:600000"` in all code paths (`main_routes.py`, `web_helpers.py`, `reset_password.py`).
 
 ### Container Discovery
 
-DDC automatically discovers Docker containers but only shows configured ones:
+DDC queries the Docker API for all containers but only shows configured ones:
 
-1. DDC queries Docker API for all containers
-2. Only containers in `config/containers/*.json` appear in Discord
-3. Containers must be marked `active: true` to be visible
-4. Container names must match Docker exactly (case-sensitive)
-
-### Caching Strategy
-
-DDC uses intelligent caching for performance:
-
-- **Container List Cache**: 30 seconds (configurable)
-- **Container Status Cache**: Updated on action
-- **Background Refresh**: Every 30 seconds
-- **Web UI Cache**: Real-time updates
+1. DDC queries the Docker API via the mounted socket for all containers
+2. Only containers with a file in `config/containers/` **and** `active: true` appear in Discord
+3. Container names must match Docker exactly (case-sensitive)
+4. If Docker is unreachable, the Web UI falls back to a synthetic container list built from config files
 
 ### Configuration Backup
 
@@ -356,7 +481,7 @@ tar xzf ddc_config_backup_20251124.tar.gz
 docker compose up -d
 ```
 
-**Important:** Back up config directory before major updates!
+**Important:** Back up the config directory before major updates. DDC automatically creates backups in timestamped `backup_*` subdirectories during migrations.
 
 ## Configuration Examples
 
@@ -376,16 +501,15 @@ services:
       - ./config:/app/config
     environment:
       - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
-      - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
+      - ENV_FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
 ```
 
 **.env file:**
 ```bash
 FLASK_SECRET_KEY=your_64_character_secret_key_here
-DISCORD_BOT_TOKEN=your_discord_bot_token_here
 ```
 
-### Example 2: Advanced Setup with Customization
+### Example 2: Advanced Setup
 
 **docker-compose.yml:**
 ```yaml
@@ -403,6 +527,12 @@ services:
     environment:
       # Required
       - FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+      - ENV_FLASK_SECRET_KEY=${FLASK_SECRET_KEY}
+
+      # Docker socket
+      - DOCKER_HOST=unix:///var/run/docker.sock
+      - ENV_DOCKER_SOCKET=unix:///var/run/docker.sock
+      - DOCKER_SOCKET=unix:///var/run/docker.sock
 
       # Optional bot config
       - DISCORD_BOT_TOKEN=${DISCORD_BOT_TOKEN}
@@ -410,15 +540,8 @@ services:
 
       # Timezone
       - TZ=America/New_York
-
-      # Gunicorn optimization
-      - GUNICORN_WORKERS=2
-      - GUNICORN_TIMEOUT=60
-      - GUNICORN_LOG_LEVEL=debug
-
-      # Live logs
-      - DDC_LIVE_LOGS_ENABLED=true
-      - DDC_LIVE_LOGS_TAIL_LINES=100
+    security_opt:
+      - no-new-privileges:true
 ```
 
 ### Example 3: Unraid Configuration
@@ -433,6 +556,7 @@ Volume: /var/run/docker.sock -> /var/run/docker.sock (read-only)
 
 Environment Variables:
 FLASK_SECRET_KEY: [your_secret_key]
+ENV_FLASK_SECRET_KEY: [same_secret_key]
 DDC_ADMIN_PASSWORD: [your_password]
 TZ: America/New_York
 ```
@@ -444,7 +568,7 @@ TZ: America/New_York
 **Problem:** Changes don't persist after restart
 
 **Solutions:**
-1. Check volume mount: `/app/config` must be mounted
+1. Check volume mount: `/app/config` must be mounted to a persistent host path
 2. Verify file permissions: `docker exec ddc ls -la /app/config`
 3. Check logs: `docker logs ddc`
 4. Ensure sufficient disk space
@@ -456,29 +580,28 @@ TZ: America/New_York
 **Solutions:**
 1. Regenerate token in Discord Developer Portal
 2. Copy token carefully (no spaces)
-3. If using Web UI, re-enter token
-4. If using env var, check `.env` file format
-5. Verify token starts with `MTk` or similar Discord pattern
+3. Re-enter the token via the Web UI (the token is re-encrypted on each save)
+4. If you recently changed your admin password, the token must be re-entered
+5. Check logs for decryption errors: `docker logs ddc | grep -i token`
 
-### Password Reset Not Working
+### Password Reset
 
-**Problem:** Can't change admin password
+**Problem:** Cannot access the Web UI
 
 **Solutions:**
-1. Delete `config/config.json` to reset to defaults
-2. Restart container: `docker compose restart`
-3. Use `admin/setup` for first login
-4. Set `DDC_ADMIN_PASSWORD` environment variable
+1. Set `DDC_ADMIN_PASSWORD` environment variable and restart the container
+2. Use the reset script inside the container: `docker exec ddc python3 scripts/reset_password.py`
+3. Delete `config/config.json` and `config/web_ui.json` to reset to setup mode, then restart and use `admin/setup`
 
 ### Containers Not Appearing
 
 **Problem:** Configured containers don't show in Discord
 
 **Solutions:**
-1. Verify container names match Docker exactly
-2. Check `active: true` in container config
-3. Ensure channel is configured in Web UI
-4. Verify bot has permissions in Discord channel
+1. Verify container names match Docker exactly (case-sensitive)
+2. Check that `active` is set to `true` in the container's JSON file
+3. Ensure at least one channel is configured in the Web UI
+4. Verify the bot has permissions in the Discord channel
 5. Check logs: `docker logs ddc --tail 50`
 
 ## Next Steps
