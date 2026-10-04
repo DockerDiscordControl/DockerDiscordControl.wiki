@@ -163,7 +163,8 @@ dockerdiscordcontrol/
 │   │   ├── factory.py, commands.py, events.py, runtime.py, startup.py,
 │   │   ├── startup_context.py, token.py, dependencies.py
 │   │   └── startup_steps/           # commands, cooldowns, diagnostics, donation_panels,
-│   │                                #   member_count, notifications, power, scheduler, sequence
+│   │                                #   member_count, notifications, power, private_panels,
+│   │                                #   scheduler, sequence
 │   ├── web/                          # Web app setup
 │   │   ├── app_factory.py           # Flask app factory
 │   │   ├── extensions.py            # Trusted-proxy handling, rate limiter setup
@@ -175,19 +176,20 @@ dockerdiscordcontrol/
 │   │   ├── background.py            # Background threads
 │   │   ├── config.py                # Flask config, secret key
 │   │   ├── routes.py                # /health, /api/admin-users
-│   │   ├── i18n.py, logging.py, diagnostics.py, blueprints.py, action_logger.py
+│   │   ├── i18n.py, logging.py, diagnostics.py, blueprints.py, action_logger.py, next_url.py
 │   ├── static/                       # CSS, JS, images
 │   ├── templates/                    # Jinja2 templates
 │   └── utils/                        # Web helpers
 ├── cogs/                              # Discord bot modules
 │   ├── docker_control.py            # Main cog
-│   ├── background_loops.py          # Periodic loops (mixin)
-│   ├── message_updates.py           # Status message edit loop (mixin)
+│   ├── background_loops.py          # Periodic loops (mixin); the status loop is the one beat
+│   ├── message_updates.py           # Edits the due status messages after each status fetch (mixin)
 │   ├── slash_commands.py, control_ui.py, control_helpers.py, status_handlers.py,
-│   ├── status_info_integration.py, admin_overview.py, auto_action_monitor.py,
-│   ├── action_effect.py, channel_lifecycle.py, ddc_ui.py, donation_ui.py,
-│   ├── enhanced_info_modal_simple.py, group_control.py, help_embed.py,
-│   ├── loop_safety.py, overview_embeds.py, stack_restart.py, task_ui.py,
+│   ├── status_info_integration.py, admin_overview.py, admin_ui.py, auto_action_monitor.py,
+│   ├── action_effect.py, channel_lifecycle.py, ddc_ui.py, donation_ui.py, mech_ui.py,
+│   ├── enhanced_info_modal_simple.py, group_control.py, help_embed.py, info_extras.py,
+│   ├── loop_safety.py, overview_embeds.py, player_joins.py, stack_restart.py,
+│   ├── task_ui.py, task_player_options.py,
 │   ├── translation_manager.py, translation_monitor.py, watchdog_maintenance.py
 ├── services/                          # Core business logic (Service-First)
 │   ├── docker_proxy/                 # allowlist_proxy.py - the Docker allowlist proxy
@@ -202,12 +204,14 @@ dockerdiscordcontrol/
 │   ├── automation/                   # auto actions, container_watch, alert_webhook,
 │   │                                 #   image_updates, maintenance, own_actions
 │   ├── scheduling/                   # scheduler_service (own check loop), scheduler, runtime,
-│   │                                 #   cron_check, group_tasks, task_timezone, task_writeback, ...
+│   │                                 #   cron_check, group_tasks, task_timezone, task_writeback,
+│   │                                 #   player_gate (only when nobody plays), ...
 │   ├── infrastructure/               # event_manager, spam_protection_service, action logging,
-│   │                                 #   container status/info, game queries, update_notifier, ...
+│   │                                 #   container status/info/facts, game queries, update_notifier, ...
 │   ├── donation/                     # Donation system (unified/ sub-module)
 │   ├── mech/                         # Mech evolution system and caches
-│   ├── discord/                      # Channel cleanup, conditional update cache, embeds, overview
+│   ├── discord/                      # Channel cleanup, conditional update cache, embeds, overview,
+│   │                                 #   message_lifetimes, private_panels
 │   ├── translation/                  # Translation services
 │   ├── status/                       # Status cache pass-through
 │   ├── member_count/                 # Member count tracking

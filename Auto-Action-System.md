@@ -72,6 +72,17 @@ A webhook message carries the webhook's ID as its author ID. Older rules without
 
 A group target acts only on members that are active and allowed that action in the container table.
 
+### Only When Nobody Plays
+
+*(v3.1)* For **RESTART** and **STOP**, the same options as for [scheduled tasks](Task-System#only-when-nobody-plays) appear under Action & Execution: **Only when nobody plays**, **Wait at most (minutes)** (1-720, default 120) and **Warn in Discord before (minutes, 0 = off)** (0-60). They apply to message rules and [watchdog](Container-Watchdog) rules alike.
+
+A rule is triggered *now*, so its warning works a little differently from a task's:
+
+- **Without waiting:** the warning is posted when the rule fires, and the action follows that many minutes later.
+- **With waiting:** the action runs as soon as every target's player count is 0, at the latest at the end of the wait. If players are still on, the warning comes that many minutes before that latest moment.
+
+The options are checked once for all targets, before any of them is touched. A player count that cannot be read by its set-up counts as empty, which the editor says when you save. The announcement of a waiting rule names the options, for example `⚡ RESTART Icarus · only when nobody plays (at most 120 min) · warning 10 min before`.
+
 ### Safety Settings
 
 | Field | Default | Limits / Notes |
@@ -101,7 +112,7 @@ Columns: **Time**, **Rule**, **Container**, **Action**, **Result** (`SUCCESS`, `
 
 ## What a Triggered Rule Posts
 
-In the feedback channel: `⚡ ACTION <containers> (Ns delay) — <rule> · [Trigger]`, with a link to the triggering message.
+In the feedback channel: `⚡ ACTION <containers> (Ns delay) — <rule> · [Trigger]`, with a link to the triggering message. A rule that waits for an empty server adds its options after the delay. The notice removes itself after one hour (see [Message Lifetimes](Configuration#message-lifetimes)).
 
 ---
 *See also: [Container Watchdog](Container-Watchdog), [Container Groups](Container-Groups), [Web UI Settings](WebUI_Settings)*

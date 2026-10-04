@@ -13,6 +13,7 @@
 - [Container Groups & Stacks](Container-Groups)
 - [Auto-Action System](Auto-Action-System)
 - [Container Watchdog](Container-Watchdog)
+- [Info Display and Player Counts](Info-Display-and-Player-Counts)
 - [Channel Translation](Channel-Translation)
 - [Admin Users](Admin-Users)
 - [Backup & Restore](Backup-and-Restore)

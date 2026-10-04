@@ -50,6 +50,7 @@ Use the bar above the table to give a whole container group the same permissions
    - Channel ID (17-19 digits)
    - Channel name (label)
    - Auto-refresh and inactivity timeout settings (minutes)
+   - **Player joins** *(v3.1)*: announce here who joins a game server (see [Info Display and Player Counts](Info-Display-and-Player-Counts#player-join-notices))
 3. Click **Save**
 
 ## Environment Variables
@@ -165,6 +166,7 @@ config/
 ├── groups.json                    # Container groups
 ├── auto_actions.json              # Auto-action rules, watchdog rules, alarm webhook
 ├── auto_actions_state.json        # Auto-action run state
+├── message_lifetimes.json         # DDC's public notices and when they expire (see Message Lifetimes)
 ├── watchdog_state.json            # Last known container states (survives restarts)
 ├── watchdog_maintenance.json      # Running maintenance pauses
 ├── channel_translations.json      # Channel translation pairs and provider settings
@@ -235,7 +237,7 @@ DDC migrates older layouts automatically at startup:
 - `donation_disable_key`: Key that disables donation prompts (Advanced Settings dialog)
 - `channel_permissions`: Denormalized copy of the channel configs (kept in sync by `ChannelConfigService`)
 
-**Critical field protection:** each save merges with the existing file so that a partial save cannot erase `bot_token`, `guild_id`, `encrypted_bot_token`, `web_ui_password_hash` or `channel_permissions`. The previous file is kept as `config.json.bak`.
+**Critical field protection:** each save merges with the existing file so that a partial save cannot erase `bot_token`, `guild_id`, `encrypted_bot_token`, `web_ui_password_hash` or `channel_permissions`. The previous file is kept as `config.json.bak`. A `config.json` that exists but cannot be read (broken JSON, wrong owner) is never written over: the save is refused with a message to repair or remove the file first. The same holds for `admins.json`.
 
 ### Container Configuration
 
@@ -256,6 +258,7 @@ Each container is stored in `config/containers/{container_name}.json`:
   "query_host": "",
   "query_port": 0,
   "query_token": "",
+  "announce_joins": true,
   "info": {
     "enabled": false,
     "show_ip": false,
@@ -276,7 +279,8 @@ Each container is stored in `config/containers/{container_name}.json`:
 - `order`: Display order (lower numbers appear first; default 999). Set from the row position in the table
 - `allowed_actions`: Array of permitted operations: `status`, `start`, `stop`, `restart`. An empty selection is saved as `["status"]`
 - `allow_detailed_status`: Enable detailed status view (default: `true`)
-- `query_*`: Game-server player count (opt-in per container). The port is `0` for auto-discovery or 1-65535. An empty host means the container's own address
+- `query_*`: Game-server player count (opt-in per container). The port is `0` for auto-discovery or 1-65535; a port outside that range is refused on save, with the container and the value named. An empty host means the container's own address
+- `announce_joins` *(v3.1)*: announce player joins for this game server (default `true`). Set with **Announce player joins** in the container's info dialog; the channel's **Player joins** box decides where they appear
 - `info.enabled`: Enable the `/info` command for this container
 - `info.show_ip`: Show IP address in info display
 - `info.custom_ip`: Override auto-detected IP
@@ -305,7 +309,8 @@ Each channel is stored in `config/channels/{channel_id}.json`:
   "enable_auto_refresh": true,
   "update_interval_minutes": 10,
   "recreate_messages_on_inactivity": true,
-  "inactivity_timeout_minutes": 10
+  "inactivity_timeout_minutes": 10,
+  "player_joins": false
 }
 ```
 
@@ -322,12 +327,33 @@ Each channel is stored in `config/channels/{channel_id}.json`:
 - `update_interval_minutes`: Minutes between auto-refresh updates (minimum 1)
 - `recreate_messages_on_inactivity`: Recreate the status message if it becomes inactive
 - `inactivity_timeout_minutes`: Minutes of inactivity before recreating (minimum 1)
+- `player_joins` *(v3.1)*: Announce player joins in this channel (default `false`)
 
 **Channel types in the Web UI:**
 - **Status Channels**: `serverstatus` and `ss` enabled; `control`, `schedule`, `info` disabled
 - **Control Channels**: `control`, `schedule`, `info` enabled. `/serverstatus` and `/ss` are refused there.
 
 If the same ID is entered in both tables, the control entry wins.
+
+### Message Lifetimes
+
+*(v3.1)* Every public message of DDC except the status and control overviews removes itself after a fixed time. The times are built in; they are not a setting.
+
+| Message | Stays |
+| :--- | :--- |
+| Auto-action and watchdog notices | 1 hour |
+| Player join notice | 30 minutes |
+| Player warning before a restart or stop | until 15 minutes after the announced moment |
+| Bulk action summary | 5 minutes |
+| Thank-you for a donation | 24 hours |
+| Notice of a new DDC version | 7 days |
+| Scheduled donation reminder | stays |
+
+Each such message is written down in `config/message_lifetimes.json` with its expiry, so the lifetime survives a restart of DDC. The status loop deletes what has expired at the start of each cycle, and the channel cleanup at startup spares what is still alive.
+
+**The overview stays where it is** while only such notices stand below it. When a person, another bot or a webhook writes under it, it is posted anew at the bottom after the channel's inactivity timeout (`inactivity_timeout_minutes`), so nobody has to scroll for it. Every message under the overview counts, not only the last one.
+
+**Private panels** (the ones only you can see) close themselves after at most ten minutes without use, the container and group admin panel after five, and are deleted. Panels that were open when DDC restarted are deleted at the next start, as long as Discord still allows it (15 minutes).
 
 **Default channel permissions** (from `channels/default.json`, written by the migration, or built-in defaults):
 
@@ -490,6 +516,8 @@ Discord bot tokens are encrypted at rest:
 4. On bot startup, the token is decrypted using the stored password hash
 
 **Changing the admin password keeps the token usable.** DDC decrypts the token with the old hash and re-encrypts it with the new one (panel and `reset_password.py` alike).
+
+**A token stored in plain text is encrypted automatically** *(v3.1)* as soon as a Web UI password exists: when the password is set, on every save and at the next start.
 
 ### Password Hashing
 

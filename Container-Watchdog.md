@@ -65,7 +65,7 @@ Example reasons: `Container 'X' stopped (it was running).`, `restarted 5 times w
 ## Behaviour Worth Knowing
 
 - **DDC's own actions are not alarms.** A stop or restart that DDC was asked to do (a button, a scheduled task, a stack restart or another auto-action) stays quiet for a while. The quiet window is at least 5 minutes, and longer if the status poll is slow.
-- **Poll interval:** the watchdog uses the status loop, every 30 seconds by default. Change it with **Status update loop interval (s)** in Advanced Settings (`DDC_DOCKER_CACHE_DURATION`, 10-300 s, needs a restart).
+- **Poll interval:** the watchdog sees every fetch of the status loop, the one beat everything that asks Docker runs on *(v3.1)*. The beat is **Status update loop interval (s)** in Advanced Settings (`DDC_DOCKER_CACHE_DURATION`, default 30 s, 10-300 s, needs a restart), or the shortest update interval of a channel with auto-refresh if that is shorter. See [Performance and Architecture](Performance-and-Architecture#one-beat-for-everything-that-asks-docker).
 - **Survives a DDC restart:** each container's running and health state is kept in `config/watchdog_state.json`. A container that went down while DDC was offline is reported once after the start, as *"stopped while DDC was offline"*. Restart counts and CPU/memory timers start fresh.
 - **First sight is not an event.** A container seen for the first time only sets the starting point.
 - **Switching rules off and on** raises no alarm about what happened in between. With no enabled container-state rule, the state file is deleted.

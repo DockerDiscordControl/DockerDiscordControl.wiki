@@ -156,7 +156,7 @@ DDC registers exactly these eight commands (guild-scoped when a valid Guild ID i
 - **Container panels**: ▶️ Start (when stopped), ⏹️ Stop and 🔄 Restart (when running) - only in control channels and only if the action is allowed for the container - and ℹ️ Info.
 - **🛠️ Admin** (on the `/ss` overview, admin list only): choose a container or group; its private admin panel has ▶️/⏹️/🔄, ℹ️, 🔧 watchdog maintenance (shown when an auto-action watchdog rule watches the container, or while a pause runs) and ✕ to close. An admin with a container assignment only sees their containers in a status channel.
 - **ℹ️ on an admin panel / in a control channel**: 📝 edit info, 🔒 protected info, ⏰ scheduled tasks, 📋 logs.
-- **Private panels** close with ✕; a panel that would show ✕ alone closes itself after a minute, and a timed-out private panel is removed.
+- **Private panels** close with ✕; a panel that would show ✕ alone closes itself after a minute, and a timed-out private panel is removed. *(v3.1)* An unused panel times out after at most ten minutes (the admin panel after five), and panels left open when DDC restarted are removed at the next start (see [Message Lifetimes](Configuration#message-lifetimes)).
 
 Task scheduling (daily, weekly, monthly, yearly, once) is done with the ⏰ button on the container's info panel, not with slash commands. See [Task System](Task-System).
 

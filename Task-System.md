@@ -42,6 +42,31 @@ A task targets either one container or one of your **Container Groups** (made on
 
 Group targets are chosen in the Web UI (the Container dropdown lists "Container Groups" below the containers). Discord's task buttons work per container.
 
+## Only When Nobody Plays
+
+*(v3.1)* A **restart** or **stop** task can wait for an empty game server and warn the players first. Start tasks have no such options.
+
+| Option | Limits | Meaning |
+| :--- | :--- | :--- |
+| **Only when nobody plays** | on/off | The task waits until the player count of its container (every member, for a group) is 0. |
+| **Wait at most (minutes)** | 1-720, default 120 | When this time is up, the task runs anyway, so a daily restart stays guaranteed: "restart daily at 4, but only once nobody plays, at the latest at 6". |
+| **Warn in Discord before (minutes, 0 = off)** | 0-60 | Posts a warning such as `⚠️ **Valheim** will restart in 10 minutes. Players online: 2` in every status **and** control channel. |
+
+**When the warning comes:**
+
+- Without waiting: that many minutes before the scheduled time.
+- With waiting: before the latest moment (the end of the wait), and only while someone still plays. An empty server needs no warning; the task then runs at once.
+- If DDC could not warn in time (it was restarted, for example), it posts the warning when it can and waits the warning time before acting.
+
+The warning stays in its channels until 15 minutes after the moment it announces (see [Message Lifetimes](Configuration#message-lifetimes)).
+
+**The player count:** the options use the count from the **Players** column of the container table (see [Info Display and Player Counts](Info-Display-and-Player-Counts)).
+
+- A count that **cannot be read by its set-up** counts as **empty**: the Players box is not ticked, player counts are switched off in Advanced Settings, or the game does not answer the player query. This is checked when the task is saved, and the panel (or Discord) says so.
+- A count that is set up but **fails at the moment** counts as **occupied**: the task waits, at the latest until the end of the wait.
+
+**Where to set it:** in the **Schedule New Task** form and the task edit dialog (the options appear for restart and stop), and in Discord in two dropdowns under the confirmation of a new restart or stop task: *Wait for an empty server?* (run at its time, or at most 1, 2 or 4 h) and *Warn the players before?* (no warning, or 5, 10, 15 or 30 minutes). The task list shows the options next to the schedule.
+
 ## Creating Tasks via Discord
 
 There are no slash commands for tasks; scheduling in Discord is done with buttons.
@@ -71,6 +96,7 @@ The info panel shows 📝 (edit info), 🔒 (protected info), ⏰ (tasks) and �
    - **Once**: day, month and year
 4. **Time** - full hours, 00:00 to 23:00
 5. **Create Task** (enabled once everything is chosen)
+6. For a restart or stop: optionally the two dropdowns for [only when nobody plays](#only-when-nobody-plays) and the warning, under the confirmation
 
 The task gets the configured timezone and the Discord user as creator. It is checked again on creation: the channel must have the `schedule` permission (control channels) **or** you must be an admin allowed to control this container (an admin with a container assignment only for their own containers), and the action must still be allowed.
 
@@ -122,6 +148,8 @@ Business logic lives in `TaskManagementService` (`services/web/task_management_s
 
 With `"target_is_group": true`, `container` is the name of a Container Group.
 
+For a restart or stop, `schedule_details` can also carry `"options": {"wait_for_empty": true, "max_wait_minutes": 120, "warn_minutes": 10}` ([only when nobody plays](#only-when-nobody-plays)). Values outside the limits are refused.
+
 `schedule_details` by cycle:
 - **daily**: `{"time": "HH:MM"}`
 - **weekly**: `{"time": "HH:MM", "day": "Mon"}` (weekday name or abbreviation of at least 3 letters, or 0-6 with Monday = 0)
@@ -153,7 +181,8 @@ Tasks are stored as a JSON array in `config/tasks.json`, created automatically i
     "day": 15,
     "month": 7,
     "year": 2026,
-    "cron_string": "only for cron"
+    "cron_string": "only for cron",
+    "options": {"wait_for_empty": true, "max_wait_minutes": 120, "warn_minutes": 10}
   },
   "created_at": "2026-06-15T03:00:00+02:00",
   "created_at_local": "2026-06-15 03:00:00 CEST",
@@ -170,7 +199,7 @@ Tasks are stored as a JSON array in `config/tasks.json`, created automatically i
 }
 ```
 
-Only the keys that apply to the cycle are written into `schedule_details`. Fields prefixed with `_` are internal metadata.
+Only the keys that apply to the cycle are written into `schedule_details`; `options` only when one of them is set. Fields prefixed with `_` are internal metadata.
 
 ### Caching
 
@@ -196,8 +225,8 @@ Each check cycle:
 
 1. Load tasks from `config/tasks.json` (with change detection).
 2. Keep active tasks (`is_active == True`) whose `next_run_ts` has been reached.
-3. Skip a task that is already running, one whose run for this time has already begun (`_last_run_ts >= _next_run_ts`, e.g. interrupted by a DDC restart - it is not repeated), or one already executed for this time.
-4. **Missed runs**: a task late by more than `max(3 x CHECK_INTERVAL, 300)` seconds is not executed. It is marked failed with "Missed scheduled time ... not executed"; a recurring task moves to its next occurrence, a one-time task is deactivated.
+3. Skip a task that is already running, or one already executed for this time. A task whose run for this time had already begun (`_last_run_ts >= _next_run_ts`, e.g. interrupted by a DDC restart) is not repeated: it is moved to its next run, and a one-time task is switched off.
+4. **Missed runs**: a task late by more than `max(3 x CHECK_INTERVAL, 300)` seconds (plus its wait time, if it waits for an empty server) is not executed. It is marked failed with "Missed scheduled time ... not executed"; a recurring task moves to its next occurrence, a one-time task is deactivated.
 5. Due tasks run in batches of `TASK_BATCH_SIZE` (default 5), limited by free slots of `MAX_CONCURRENT_TASKS` (default 3); the rest wait for the next cycle.
 6. Tasks created in Discord are checked against the container's current allowed actions first; a no-longer-allowed action is skipped and recorded as failed. Web UI tasks are not checked.
 7. The run is written down before the Docker action. Timeouts:
@@ -251,6 +280,8 @@ Internal tasks have IDs starting with `SYSTEM_`. They are not saved in `tasks.js
 | `services/scheduling/cron_check.py` | Cron expression validation |
 | `services/scheduling/task_writeback.py` | Writing a run's results back without losing concurrent edits |
 | `services/scheduling/schedule_helpers.py` | Validation helpers for the Discord task buttons |
+| `services/scheduling/player_gate.py` | Only when nobody plays, and the player warning |
+| `cogs/task_player_options.py` | The two Discord dropdowns for those options |
 | `cogs/task_ui.py` | Discord task buttons and views (⏰, Add Task, Delete Tasks, creation dropdowns) |
 | `app/blueprints/tasks_bp.py` | Flask routes for the Web UI |
 | `services/web/task_management_service.py` | Business logic for Web UI task operations |

@@ -1,6 +1,6 @@
 # Performance and Architecture
 
-This page documents DDC's architecture and performance characteristics as implemented in v3.0.0.
+This page documents DDC's architecture and performance characteristics as implemented in v3.1.0.
 
 ## Process Model
 
@@ -99,6 +99,21 @@ Every Docker API call DDC makes passes through the allowlist proxy:
 - **Concurrency bound**: at most 64 open connections. Beyond that, a connection gets `503` immediately.
 - **Timeouts**: a request head must arrive within 30 s. The daemon's answer is awaited up to 120 s, and for stop/restart up to `t` + 60 s (1 hour when no `t` is given), so long stops are not cut off.
 - **API version**: docker-py would send `GET /version` on every client it builds. DDC negotiates the version once and reuses it (`services/docker_service/client_factory.py`).
+
+## One Beat for Everything That Asks Docker
+
+*(v3.1)* The status loop (`status_update_loop` in `cogs/background_loops.py`) is the one clock for everything that needs container data:
+
+- **One fetch per beat.** Each fetch feeds the status cache, the player counts, the join check and the [Container Watchdog](Container-Watchdog). The status message edits run right after the fetch (`edit_due_messages` in `cogs/message_updates.py`) and fetch on their own only when something is missing, for example after an action or a failed fetch.
+- **The pace** is `DDC_DOCKER_CACHE_DURATION` (default 30 s), or the shortest update interval of a channel with auto-refresh if that is shorter (`status_beat_seconds`). A channel is due when its update interval is reached within half a beat, so a channel set to five minutes is edited every fifth minute, and "Last update" is the moment DDC looked at Docker.
+- **Before v3.1** the message edits ran in a loop of their own, ticking once a minute beside the status loop. When they found the data older than a display accepts, they fetched from Docker themselves. The load was about the same, but it came on two paths, the watchdog saw only every second fetch, and "every minute" could become every two minutes.
+
+### The Web Panel's Container List
+
+The web panel keeps its container list fresh with a background worker (`DDC_BACKGROUND_REFRESH_INTERVAL`, default 30 s):
+
+- **One request instead of one per container.** The list answer from Docker carries everything the panel shows; only a container whose image tag has moved on since it was created is looked up on its own. Measured on a host with 37 containers: 2 requests instead of 38 every 30 seconds.
+- **Only while somebody uses the panel.** The worker refreshes only while pages are being called up, and stops asking Docker five minutes after the last one. Docker's healthcheck, static files and the login page do not count as a visit. The first page after a pause fetches a fresh list itself.
 
 ## Caching Architecture
 
@@ -225,7 +240,7 @@ A multi-stage build on **Alpine 3.24** (digest-pinned):
 
 Environment variables set in the image:
 ```
-DDC_VERSION="3.0.0"
+DDC_VERSION="3.1.0"
 DOCKER_HOST="unix:///run/ddc-proxy/docker.sock"
 PYTHONPATH="/app:/opt/runtime/site-packages"
 PYTHONDONTWRITEBYTECODE=1
@@ -240,8 +255,8 @@ These can be set in the Web UI's Advanced Settings or as Docker environment vari
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DDC_DOCKER_CACHE_DURATION` | `30` | Status loop interval in seconds; the status cache TTL is 2.5× this value |
-| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | Seconds between background status refreshes |
+| `DDC_DOCKER_CACHE_DURATION` | `30` | Status loop interval in seconds (a channel with a shorter auto-refresh interval makes it faster); the status cache TTL is 2.5× this value |
+| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | Seconds between background refreshes of the web panel's container list, only while the panel is used |
 | `DDC_BACKGROUND_REFRESH_LIMIT` | `50` | Max containers per background refresh |
 | `DDC_BACKGROUND_REFRESH_TIMEOUT` | `30` | Timeout for background refresh operations |
 | `DDC_WAITRESS_THREADS` | CPUs, 4-8 | Web server thread pool (clamped 2-16); environment variable only |
@@ -256,8 +271,7 @@ Discord loops (mixins of the Docker control cog in `cogs/background_loops.py` an
 | Loop | Interval | Purpose |
 |------|----------|---------|
 | `heartbeat_send_loop` | 5 min default, configurable 1-60 min | Pings the configured HTTPS monitoring URL |
-| `status_update_loop` | 30 s, follows `DDC_DOCKER_CACHE_DURATION` | Refreshes container statuses |
-| `periodic_message_edit_loop` | 1-min tick; per-channel interval (default 5 min) | Updates Discord status messages |
+| `status_update_loop` | the [one beat](#one-beat-for-everything-that-asks-docker): `DDC_DOCKER_CACHE_DURATION` (30 s), or a shorter channel interval | Removes expired notices, refreshes container statuses, feeds player counts, join notices and the watchdog, then edits the due status messages |
 | `inactivity_check_loop` | 30-s tick | Checks for channel inactivity and regenerates messages |
 | `performance_cache_clear_loop` | 5 minutes | Clears UI caches to prevent memory growth |
 | `start_mech_cache_loop`, `initial_animation_cache_warmup` | once at start | Mech cache start and animation warmup |
