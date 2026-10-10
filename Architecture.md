@@ -122,13 +122,15 @@ graph LR
 
 ## Docker Deployment
 
-*   **Base image**: Alpine 3.24 (digest-pinned, multi-stage build)
+*   **Base image**: Alpine 3.24 (digest-pinned, multi-stage build), with Alpine's own `python3` (3.14)
+*   **Version**: `ENV DDC_VERSION` in the Dockerfile is the single source for the panel footer, `/health` (logged-in callers) and the start banner: `3.1.0` in the released image, `3.1.1` on the `develop` branch
 *   **Users**: `ddc` (1000:1000) runs the app, `ddcproxy` (2375) runs the proxy. `ddc` is a member of the `ddcproxy` group only, so it can reach the proxy socket but not the Docker socket.
 *   **Code ownership**: `/app` and `/opt/ddc-proxy` belong to root and are read-only for others. Only the data directories belong to `ddc`.
 *   **Docker socket**: mounted as `/var/run/docker.sock:ro`. `:ro` protects the socket file, not the API. The proxy is what limits DDC.
 *   **Security**: `no-new-privileges:true`, non-root execution. See [Security](Security).
 *   **Port**: 9374 (`DDC_WEB_PORT`)
 *   **Persistent volumes**: `./config:/app/config`, `./logs:/app/logs`
+*   **Logs**: the container log is limited by the compose file to 3 files of 10 MB; `logs/discord.log` rotates at 10 MB (6 files), `logs/bot_error.log` at 5 MB (4 files)
 *   **Resource limits**: up to 2 CPUs, 512 MB memory, 256 processes (configurable in docker-compose.yml)
 
 ## Directory Structure

@@ -1,6 +1,6 @@
 # Security
 
-DDC controls Docker containers, and write access to the Docker API is equivalent to root on the host. This page says what DDC v3.0 protects, against whom, and what it does not. The authoritative model with the tests behind each claim is `docs/SECURITY.md` in the repository.
+DDC controls Docker containers, and write access to the Docker API is equivalent to root on the host. This page says what DDC protects since v3.0 (current release v3.1.0), against whom, and what it does not. The authoritative model with the tests behind each claim is `docs/SECURITY.md` in the repository.
 
 ## Three doors
 
@@ -114,6 +114,9 @@ Set on all responses by `app/web/security.py`:
 *   **X-Frame-Options**: `SAMEORIGIN`
 *   **Referrer-Policy**: `strict-origin-when-cross-origin`
 
+### Donation key
+The key that switches the donation features off is checked only on the server: "Validate key" in the advanced settings asks `POST /api/donation-key/check` (login required), which uses the same list as the save. Since v3.1.1 no file the browser loads carries a key list, and nothing about a key is written to the browser console. The keys themselves are not a secret: they ship, lightly obfuscated, in the public source (`utils/key_crypto.py`). There is no licence server by design.
+
 ### Health endpoint
 `/health` needs no login. It reports only status and whether Docker (and the proxy) is reachable, plus a setup hint while no password is set. Version and container count are shown only to a logged-in caller.
 
@@ -175,6 +178,13 @@ Whoever has root on the host is outside this boundary by design.
 ### Action Logging
 *   User actions are logged via `services/infrastructure/action_logger.py` with action, target, user, source and details.
 *   View them at `/action-log`, and download them at `/download-action-log`.
+
+### How long logs are kept
+Every log is bounded, so an audit trail is as long as these limits allow:
+*   The container log (`docker logs`): 3 files of 10 MB with the default compose file and `scripts/rebuild.sh` (`--log-opt max-size=10m --log-opt max-file=3`). A container started without these options keeps its log forever, unless the Docker daemon (or Unraid's log rotation) limits it.
+*   `logs/discord.log`: 6 files of 10 MB. `logs/bot_error.log`: 4 files of 5 MB.
+*   `logs/user_actions.log` rotates at 5 MB; `logs/user_actions.json` keeps the last 10,000 actions.
+*   Since v3.1.1 a status cycle in which nothing went wrong writes nothing at INFO, so these limits hold weeks of real events instead of days of routine lines.
 
 ### Security Monitoring
 ```bash

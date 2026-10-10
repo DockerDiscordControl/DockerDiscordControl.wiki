@@ -62,7 +62,7 @@ Groups are available as targets in the web panel's task form. The Discord task b
 ## Using a Group in an Auto-Action Rule
 
 In the rule editor, groups are listed under **Container Groups** in both places:
-- as the containers a rule **watches**. Example: *"for every container of this group: if it stops, restart it"*.
+- as the containers a rule **watches**. Example: *"for every container of this group: if it stops, restart it"*, or *(v3.1.1)* *"stop every server of 'Game servers' that nobody has played on for 30 minutes"* (see [Container Watchdog](Container-Watchdog#empty-game-servers-v311)).
 - as the containers a rule **acts on**. Example: *"if the database dies, restart the whole group"*.
 
 A deleted group matches **nothing**. It never falls back to "all containers". To act on a group, the group must be active and allow the action. See [Auto-Action System](Auto-Action-System) and [Container Watchdog](Container-Watchdog).

@@ -1,6 +1,6 @@
 # Web UI Settings
 
-The Web Dashboard is DDC's configuration interface. Access it at `http://<your-ip>:9374` (default container port, changeable with `DDC_WEB_PORT`).
+The Web Dashboard is DDC's configuration interface. Access it at `http://<your-ip>:9374` (default container port, changeable with `DDC_WEB_PORT`); with `DDC_TLS_MODE=self-signed` at `https://<your-ip>:9374`.
 
 ## Page Layout Overview
 
@@ -68,6 +68,7 @@ Each channel row has these columns:
 | **Minutes** (Refresh) | Update interval in minutes (enabled only when Refresh is checked) |
 | **Recreate** | Recreate messages after channel inactivity |
 | **Minutes** (Recreate) | Minutes of inactivity before recreating (enabled only when Recreate is checked) |
+| **Player joins** *(v3.1)* | Announce here who joins a game server (containers with the Players box ticked). See [Info Display and Player Counts](Info-Display-and-Player-Counts#player-join-notices). |
 | **Action** | Delete button for the row |
 
 **"+ Add Channel"** adds a row. **"Admin Users"** opens the Admin Users modal.
@@ -136,7 +137,9 @@ Groups are shown as rows under the containers, in the same columns. A group has 
 - **Custom Port**: optional.
 - **Enable Info Button** and **Show IP Address** checkboxes.
 - **Custom Info Text**: max 250 characters, line breaks allowed.
-- **Player Count (Live)**: active when the "Players" box is checked. Protocol (Source/A2S, Minecraft, Satisfactory, Palworld), Query Host and Query Port (empty/0 = auto-detect), a token field for Satisfactory (App Token) or Palworld (Admin Password), and **Test now** (probes up to 3 times, 60 s apart, and unlocks the checkbox if the server answers).
+- **Player Count (Live)**: active when the "Players" box is checked. Protocol (Source/A2S, Minecraft, Satisfactory, Palworld), Query Host and Query Port (empty/0 = auto-detect), a token field for Satisfactory (App Token) or Palworld (Admin Password), and **Test now** (probes up to 3 times, 60 s apart, and unlocks the checkbox if the server answers). A query port outside 1-65535 is refused on save.
+- **Announce player joins** *(v3.1)*: on by default; posted in the channels where "Player joins" is ticked, and removed after 30 minutes.
+- *(v3.1)* While a Satisfactory or Palworld container has **Players** ticked but no token, its Info button in the table glows, and the dialog says at the top "The player count still needs: <field>", with that field glowing too.
 - **Protected Information**:
     - **Enable Password-Protected Content**
     - **Protected Content**: max 250 characters.
@@ -154,6 +157,7 @@ Groups are shown as rows under the containers, in the same columns. A group has 
 - **Time (HH:MM)**: local time in the configured timezone.
 - **Date** (Day, Month, Year): used for once, monthly, weekly or yearly. For Weekly the Day field becomes a weekday dropdown (Monday-Sunday).
 - **Cron String**: shown only for Cron (e.g. `*/5 * * * *`); an unreadable expression is refused on save.
+- *(v3.1)* For Restart and Stop: **Only when nobody plays**, **Wait at most (minutes)** (1-720, default 120) and **Warn in Discord before (minutes, 0 = off)** (0-60). See [Task System](Task-System#only-when-nobody-plays).
 
 Buttons: **Create** and **Cancel**. See [Task System](Task-System) for how tasks run.
 
@@ -181,10 +185,10 @@ A **System Enabled** switch in the header and four tabs:
 **1. Basic Info** - Rule Name; Priority (1-100, default 10, higher executes first).
 
 **2. Trigger Conditions** - **Trigger**: *Discord message* or *Container state (watchdog)*.
-- Container state: react when a container stops (it was running), turns unhealthy, restarts repeatedly (Restarts / within minutes, default 3 in 10), uses more CPU than the threshold (default 90 %, of one core or of the whole host), uses more memory than the threshold (90 % for a container with `--memory`, 4096 MB for one without), for at least N minutes (default 5), or has a newer image in the registry (checked every 6 hours; notify only). The ticked target containers are the ones watched (none = all).
+- Container state: react when a container stops (it was running), turns unhealthy, restarts repeatedly (Restarts / within minutes, default 3 in 10), uses more CPU than the threshold (default 90 %, of one core or of the whole host), uses more memory than the threshold (90 % for a container with `--memory`, 4096 MB for one without), for at least N minutes (default 5), or has a newer image in the registry (checked every 6 hours; notify only). *(v3.1.1)* Or is a game server nobody plays on, for "nobody online for (minutes)" (5-1440, default 30); such a rule must tick its game servers and can only stop or notify. The ticked target containers are the ones watched (none = all, except for the game-server state).
 - Discord message: Monitored Channel ID(s); Allowed User IDs (Whitelist); Required Keyword(s) (all must match); Trigger Keywords (at least one); **Advanced Trigger Options**: Match Mode, Ignore Keywords, Regex Pattern (Python), "Only trigger on webhook messages".
 
-**3. Action & Execution** - Action Type: RESTART, STOP, START, Notification Only (Recreate is shown as "Coming Soon" and disabled); Target Container(s); Delay (Seconds, default 0); Feedback Channel(s).
+**3. Action & Execution** - Action Type: RESTART, STOP, START, Notification Only (Recreate is shown as "Coming Soon" and disabled); Target Container(s); Delay (Seconds, default 0); Feedback Channel(s). *(v3.1)* For Restart and Stop the same player options as for tasks: only when nobody plays, wait at most, warn before.
 
 **4. Safety Settings** - Cooldown (Minutes, default 1440) with scope "Per container (default)" or "Per rule (all containers)"; "Only run if the container is RUNNING" (default on).
 
@@ -277,7 +281,7 @@ Settings marked with the restart badge (Docker Performance, Background Refresh, 
 
 | Setting | Env Variable | Placeholder | Description |
 | :--- | :--- | :--- | :--- |
-| **Status update loop interval (s)** | `DDC_DOCKER_CACHE_DURATION` | 30 | Container status refresh for Discord commands. Recommended: 30-60s |
+| **Status update loop interval (s)** | `DDC_DOCKER_CACHE_DURATION` | 30 | The status beat (10-300 s): container states for the overviews, player counts, join notices and the watchdog. A channel with a shorter auto-refresh interval makes it faster. |
 | **Cache TTL (calculated)** | -- | Auto | Read-only, interval x 2.5 |
 | **Docker query cooldown (s)** | `DDC_DOCKER_QUERY_COOLDOWN` | 2 | Minimum time between Docker API calls for the same container |
 | **Docker max cache age (s)** | `DDC_DOCKER_MAX_CACHE_AGE` | 300 | Force refresh after this time regardless of TTL |
@@ -287,7 +291,7 @@ Settings marked with the restart badge (Docker Performance, Background Refresh, 
 
 | Setting | Env Variable | Placeholder | Description |
 | :--- | :--- | :--- | :--- |
-| **Refresh interval (s)** | `DDC_BACKGROUND_REFRESH_INTERVAL` | 300 | Web UI container list refresh. Recommended: 300-600s |
+| **Refresh interval (s)** | `DDC_BACKGROUND_REFRESH_INTERVAL` | 300 | Web UI container list refresh (30-3600 s; used when the field is empty: 30). Since v3.1 only while the panel is used. |
 | **Background refresh limit** | `DDC_BACKGROUND_REFRESH_LIMIT` | 50 | Max containers per refresh cycle |
 | **Refresh timeout (s)** | `DDC_BACKGROUND_REFRESH_TIMEOUT` | 30 | Skip slow containers after this timeout |
 | **Max containers shown** | `DDC_MAX_CONTAINERS_DISPLAY` | 100 | Web UI display limit |
@@ -304,12 +308,14 @@ Settings marked with the restart badge (Docker Performance, Background Refresh, 
 
 | Setting | Env Variable | Placeholder | Description |
 | :--- | :--- | :--- | :--- |
-| **Auto-refresh interval (s)** | `DDC_LIVE_LOGS_REFRESH_INTERVAL` | 5 | Discord log message update frequency |
-| **Max refresh cycles** | `DDC_LIVE_LOGS_MAX_REFRESHES` | 12 | Auto-stop after X refreshes |
-| **Log lines to fetch** | `DDC_LIVE_LOGS_TAIL_LINES` | 50 | Recent log lines per container |
-| **Message timeout (s)** | `DDC_LIVE_LOGS_TIMEOUT` | 120 | Auto-delete log messages after timeout |
-| **Enable Live Logs feature** | `DDC_LIVE_LOGS_ENABLED` | Enabled | Allow live container logs in Discord |
-| **Auto-start on button click** | `DDC_LIVE_LOGS_AUTO_START` | Disabled | Start updates immediately vs. manual control |
+| **Auto-refresh interval (s)** | `DDC_LIVE_LOGS_REFRESH_INTERVAL` | 5 | Seconds between live updates (1-30) |
+| **Max refresh cycles** | `DDC_LIVE_LOGS_MAX_REFRESHES` | 12 | Live updates per ▶️ press (1-100) |
+| **Log lines to fetch** | `DDC_LIVE_LOGS_TAIL_LINES` | 50 | Lines fetched (10-200); *(v3.1.1)* the panel shows as many as fit into 4000 characters |
+| **Message timeout (s)** | `DDC_LIVE_LOGS_TIMEOUT` | 120 | Seconds the panel stays after its last use, then it is deleted (30-600). *(v3.1.1: before, the setting had no effect.)* |
+| **Enable Live Logs feature** | `DDC_LIVE_LOGS_ENABLED` | Enabled | The 📋 button in a container's info panel (control channels) |
+| **Auto-start on button click** | `DDC_LIVE_LOGS_AUTO_START` | Disabled | Start the live updates as soon as 📋 opens the panel |
+
+*(v3.1.1)* The panel is titled "📋 <container>", shows the time as HH:MM:SS in the panel's time zone, and has 🔄 (refresh), ▶️/⏹️ (live updates), 📥 (the last 5000 lines as a `.log` file, sent only to you) and ✕.
 
 #### Docker Timeouts
 
@@ -322,7 +328,7 @@ Settings marked with the restart badge (Docker Performance, Background Refresh, 
 #### Donation System Control
 
 - **Disable Donation System Key**: a key that removes all donation elements from the Web UI and Discord.
-- **Validate Key**, **Buy License**, **Manage Donations** buttons.
+- **Validate Key**, **Buy License**, **Manage Donations** buttons. *(v3.1.1)* **Validate Key** asks the server, which checks by the same list as the save; after a save that switches the donations on or off, the page reloads itself.
 - **Donation Management** modal: Total Power, Total Donations, Average Donation, and the Donation History. Deleting a donation adds a compensation event and recalculates levels and costs; a deleted donation can be restored.
 
 When donations are not disabled, **Mech Evolution Difficulty** appears:
@@ -367,8 +373,11 @@ This heartbeat reports whether DDC itself runs. Watching your *containers* is do
 
 - **Log type**: Container Logs, Bot Logs, Discord Bot Logs, Web UI Logs, Application Logs, User Action Log.
 - **Auto** (auto-refresh), **Refresh**, **Download**.
-- **Debug Level** switch: Debug shows detailed system information, Info shows standard messages.
+- **Debug Level** switch: Debug shows detailed system information, Info shows standard messages. DEBUG lines go to the container log only, never into `discord.log`.
 - Display of the last 500 lines of the selected log.
+- *(v3.1.1)* A status beat without a problem writes nothing at INFO; the routine lines appear only with Debug Level on.
+
+Every log is bounded (Docker 3 × 10 MB, `discord.log` 6 × 10 MB, `bot_error.log` 4 × 5 MB, user actions 5 MB / 10,000 entries); see [Logs and Their Size](Configuration#logs-and-their-size).
 
 ---
 

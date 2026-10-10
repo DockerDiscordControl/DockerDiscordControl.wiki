@@ -337,6 +337,18 @@ In the status overview, the mech appears as an animation with a **Mech** button 
 
 Mech buttons are subject to spam protection (per-user cooldowns) when it is enabled.
 
+## Switching Donations Off (Donation Key)
+
+A donation key removes every donation element. Web panel -> **System** tab -> **Advanced Settings** -> card **Donation System Control**:
+
+1. Enter the key under **Disable Donation System Key**. **Buy License** leads to Buy Me a Coffee.
+2. **Validate Key** checks it. *(v3.1.1)* The check is made by the server, against the same list the save uses; until v3.1.0 the browser checked its own copy, which lacked one of the keys. A check that cannot reach the server says so instead of "invalid".
+3. Save. A key the server does not accept is not stored, and the save message says so. *(v3.1.1)* The page reloads by itself when the key switched the donations on or off.
+
+With a valid key: the card shows **PREMIUM ACTIVE**; the status overview shows no mech and no **Mech** button; `/donate` answers *"🔐 Premium Features Active"*; the monthly donation message is inactive; the mech difficulty settings are hidden. Discord follows at once, without a restart. An empty field switches the donations on again.
+
+The keys are case-insensitive. They are part of the open source code, so they are a way to support DDC, not copy protection.
+
 ## Configuration
 
 ### Key Configuration Files
@@ -369,7 +381,7 @@ Mech buttons are subject to spam protection (per-user cooldowns) when it is enab
 ### Mech is Offline (Power = 0)
 
 **Cause**: decay has used up the energy.
-**Solution**: any donation restores energy. After a DDC update, an empty mech also gets three days of energy once.
+**Solution**: any donation restores energy. After a DDC update, an empty mech also gets three days of energy once. *(v3.1)* The log says once that the mech ran dry and once that it has power again, instead of every 30 seconds.
 
 ### Speed Seems Wrong
 

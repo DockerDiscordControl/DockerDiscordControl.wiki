@@ -80,7 +80,7 @@ You do **not** need Administrator permission.
 
 If no admin password exists yet:
 
-1. Open `http://<your-server-ip>:9374` in your browser.
+1. Open `http://<your-server-ip>:9374` in your browser (`https://` when DDC runs with `DDC_TLS_MODE=self-signed`; your browser warns once about the certificate).
 2. Log in with the temporary first-time credentials:
    - **Username:** `admin`
    - **Password:** `setup`
@@ -96,7 +96,7 @@ The `/setup` page only works while no admin password is configured.
 
 ### Option B: Initial Password via Environment Variable
 
-Set `DDC_ADMIN_PASSWORD` (at least 12 characters) and DDC uses it as the initial panel password, so the first login with username `admin` and password `setup` is not needed.
+Set `DDC_ADMIN_PASSWORD` (12 characters or more; a shorter one is used anyway, with a warning in the log) and DDC uses it as the initial panel password, so the first login with username `admin` and password `setup` is not needed.
 
 ### Option C: Bot Token via Environment Variable
 
@@ -155,7 +155,7 @@ DDC registers exactly these eight commands (guild-scoped when a valid Guild ID i
 
 - **Container panels**: ▶️ Start (when stopped), ⏹️ Stop and 🔄 Restart (when running) - only in control channels and only if the action is allowed for the container - and ℹ️ Info.
 - **🛠️ Admin** (on the `/ss` overview, admin list only): choose a container or group; its private admin panel has ▶️/⏹️/🔄, ℹ️, 🔧 watchdog maintenance (shown when an auto-action watchdog rule watches the container, or while a pause runs) and ✕ to close. An admin with a container assignment only sees their containers in a status channel.
-- **ℹ️ on an admin panel / in a control channel**: 📝 edit info, 🔒 protected info, ⏰ scheduled tasks, 📋 logs.
+- **ℹ️ on an admin panel / in a control channel**: 📝 edit info, 🔒 protected info, ⏰ scheduled tasks, 📋 logs (the container's latest log lines, only for you, with 🔄 refresh and ▶️ live updates; from v3.1.1 also 📥, the last 5000 lines as a file).
 - **Private panels** close with ✕; a panel that would show ✕ alone closes itself after a minute, and a timed-out private panel is removed. *(v3.1)* An unused panel times out after at most ten minutes (the admin panel after five), and panels left open when DDC restarted are removed at the next start (see [Message Lifetimes](Configuration#message-lifetimes)).
 
 Task scheduling (daily, weekly, monthly, yearly, once) is done with the ⏰ button on the container's info panel, not with slash commands. See [Task System](Task-System).

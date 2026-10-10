@@ -7,6 +7,7 @@ Since v3.0, DDC can tell you when a container dies, and act on it. The watchdog 
 - restarts in a loop
 - stays above a CPU or memory threshold
 - has a newer image in its registry
+- is a game server nobody plays on *(v3.1.1)*
 
 On each event it can notify, or restart, start or stop the container that changed.
 
@@ -32,6 +33,7 @@ It is not the same as the **Status Watchdog** (heartbeat) on the System tab. Tha
 | **uses more CPU than the threshold** | CPU stays at or above the threshold for the set minutes | **CPU Threshold (%)** 90; **CPU percent of**: *one core (like docker stats)* (default, 10-6400) or *the whole host* (10-100) |
 | **uses more memory than the threshold** | Memory stays at or above the threshold for the set minutes | **Memory Threshold (%)** 90 (10-100) and **Memory Threshold (MB)** 4096 (128-1048576) |
 | **has a newer image in the registry** | The registry has a newer image for the container's tag | Notify only (see below) |
+| **is a game server nobody plays on** *(v3.1.1)* | A running game server has had 0 players for the set minutes | **nobody online for (minutes)** 30 (5-1440); Stop or Notify only (see below) |
 
 CPU and memory share **for at least (minutes)**: default 5, range 1-1440.
 
@@ -50,6 +52,23 @@ DDC picks the yardstick per container:
 
 After an alert, the same container is reported again only once its value has dropped clearly below the threshold: 10 units below, at most half the threshold. This margin is fixed. A stopped container or a missing measurement resets the timer.
 
+## Empty Game Servers *(v3.1.1)*
+
+"Stop Valheim when nobody was online for 30 minutes": the idle stop, for servers that run empty all night.
+
+1. Tick **is a game server nobody plays on** and set **nobody online for (minutes)** (default 30, 5-1440).
+2. **Tick the game servers it watches.** Here "none ticked" is refused: it would stop every container that has no players because it is not a game server.
+3. Choose **STOP Container** or **Notification Only**. Other actions are refused; a restart would bring the same empty server back.
+
+How it counts:
+
+- The player count is the one from the **Players** column (see [Info Display and Player Counts](Info-Display-and-Player-Counts)). **A count that cannot be read counts as empty.** When you save, the editor warns about every ticked server whose count DDC cannot read: it would be stopped that many minutes after every start.
+- The minutes start when the server is first seen running and empty. They start again when somebody plays, when the server was down, and when DDC itself stopped or restarted it (a button, a task, a rule). So a freshly started server always gets the full time.
+- A server is reported once per empty stretch. After the stop it is not reported again until it has been started and stood empty for the minutes once more.
+- **Mind the cooldown.** It holds per rule and container: with the default of 1440 minutes, a server stopped tonight and started again tomorrow morning would not be stopped again until tonight. The editor warns when the cooldown is longer than the minutes; set it to the minutes or less.
+
+Reason in the notice: `Nobody has played on 'Valheim' for 30 min.`
+
 ## What You See
 
 | Case | Message |
@@ -60,7 +79,9 @@ After an alert, the same container is reported again only once its value has dro
 | Action failed | `⚠️ ACTION <container> failed — <rule>` |
 | Protected container | `… (protected: no ACTION)` |
 
-Example reasons: `Container 'X' stopped (it was running).`, `restarted 5 times within 10 min.`, `CPU of 'X' at or above 90% for 5 min (now 97%).`
+Example reasons: `Container 'X' stopped (it was running).`, `restarted 5 times within 10 min.`, `CPU of 'X' at or above 90% for 5 min (now 97%).`, `Nobody has played on 'X' for 30 min.`
+
+An action rule that waits for an empty server or warns the players first (*only when nobody plays*, see [Auto-Action System](Auto-Action-System#only-when-nobody-plays)) names those options after the action. A notice in a channel removes itself after one hour (see [Message Lifetimes](Configuration#message-lifetimes)).
 
 ## Behaviour Worth Knowing
 

@@ -35,7 +35,7 @@ Build tools (gcc, musl-dev, py3-pip) are not present in the final image. Only th
 Environment variables set in the image:
 
 ```
-DDC_VERSION="3.0.0"
+DDC_VERSION="3.1.0"            # 3.1.1 on the develop branch
 DOCKER_HOST="unix:///run/ddc-proxy/docker.sock"
 PYTHONPATH="/app:/opt/runtime/site-packages"
 PYTHONDONTWRITEBYTECODE=1
@@ -93,7 +93,18 @@ logging:
     max-file: "3"
 ```
 
-Maximum log storage: 30MB (3 files at 10MB each).
+Maximum log storage: 30MB (3 files at 10MB each). `scripts/rebuild.sh` passes the same limits (`--log-opt max-size=10m --log-opt max-file=3`). A container started without them keeps its log forever, unless the Docker daemon (or Unraid's own log rotation) limits it.
+
+DDC's own log files in `logs/` rotate as well:
+
+| File | Rotates at | Files kept |
+|------|-----------|-----------|
+| `discord.log` | 10 MB | 6 (60 MB at most) |
+| `bot_error.log` | 5 MB | 4 (20 MB at most) |
+| `user_actions.log` | 5 MB | 4 |
+| `user_actions.json` | last 10,000 actions | 1 |
+
+*(v3.1.1)* A status cycle in which nothing went wrong writes nothing at INFO any more, so the same space holds weeks of real events instead of days of routine lines.
 
 ### 7. Caching
 
@@ -105,7 +116,7 @@ Maximum log storage: 30MB (3 files at 10MB each).
 
 ### 8. Memory-Efficient Data Structures
 
-The `ScheduledTask` class in `services/scheduling/scheduler.py` uses `__slots__` to reduce per-instance memory overhead:
+The `ScheduledTask` class in `services/scheduling/scheduled_task.py` uses `__slots__` to reduce per-instance memory overhead:
 
 ```python
 class ScheduledTask:
@@ -164,11 +175,11 @@ The Web UI's performance endpoint (`/performance_stats`, login required) also re
    docker-compose restart
    ```
 
-3. **Clean up Docker resources:**
+3. **Check Docker's disk use:**
    ```bash
    docker system df
-   docker system prune
    ```
+   Be careful with `docker system prune`: it also removes every **stopped** container, a game server stopped by a task or by the idle stop included.
 
 4. **Reduce workload:**
    - Limit number of tracked Discord channels

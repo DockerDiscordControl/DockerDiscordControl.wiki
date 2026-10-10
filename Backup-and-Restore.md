@@ -68,7 +68,7 @@ A plain zip of a `config/` folder (made by hand, or by v2.x) has no manifest and
 
 ## Versions
 
-Only the backup format is checked, not the DDC version. **Backups made by v3.0 are not meant for v2.4.1**, because going back to v2.4.1 is not supported (see [Upgrading to v3.0](Upgrading-to-v3)).
+Only the backup format is checked, not the DDC version. **Backups made by v3.x are not meant for v2.4.1**, because going back to v2.4.1 is not supported (see [Upgrading to v3.0](Upgrading-to-v3)).
 
 ## Manual Backup
 

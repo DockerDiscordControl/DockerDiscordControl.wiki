@@ -19,7 +19,7 @@ The task system provides:
 | `stop`    | Stop a running container    |
 | `restart` | Restart a running container |
 
-Defined in `VALID_ACTIONS` in `services/scheduling/scheduler.py`.
+Defined in `VALID_ACTIONS` in `services/scheduling/scheduled_task.py`.
 
 ## Cycles
 
@@ -94,17 +94,19 @@ The info panel shows 📝 (edit info), 🔒 (protected info), ⏰ (tasks) and �
    - **Monthly**: day of the month (1-31, in two pages)
    - **Yearly**: day and month
    - **Once**: day, month and year
+
+   *(v3.1.1)* Only dates that exist are offered: after the day, the month dropdown lists only the months that have it (the 31st: seven months, the 30th: all but February), and for a one-time task the year dropdown lists only the years in which the date exists (29 February: leap years). 29 February stays possible for a yearly task and runs on the 28th in ordinary years, as in the Web UI.
 4. **Time** - full hours, 00:00 to 23:00
 5. **Create Task** (enabled once everything is chosen)
 6. For a restart or stop: optionally the two dropdowns for [only when nobody plays](#only-when-nobody-plays) and the warning, under the confirmation
 
 The task gets the configured timezone and the Discord user as creator. It is checked again on creation: the channel must have the `schedule` permission (control channels) **or** you must be an admin allowed to control this container (an admin with a container assignment only for their own containers), and the action must still be allowed.
 
-Errors shown: a time conflict (another task for this container within 10 minutes) or a time in the past.
+Errors shown: a time conflict (another task for this container within 10 minutes), a time in the past, or *(v3.1.1)* a date that does not exist, from a panel opened before the dropdowns filtered: `There is no day 31 in February.` No task is created then. Until v3.1.0 a yearly task for 31 February was saved and ran on 28 February without a word.
 
 ### Task Deletion (Discord)
 
-**Delete Tasks** shows one button per task of the container (up to 25). Each label is the cycle letter, the next run and the action emoji:
+**Delete Tasks** shows one button per task of the container (up to 24; the 25th place is the ✕). Each label is the cycle letter, the next run and the action emoji:
 
 - **O** = Once, **D** = Daily, **W** = Weekly, **M** = Monthly, **Y** = Yearly (a cron task shows `?`)
 
@@ -245,6 +247,7 @@ Each check cycle:
 - If the last check took more than 5 s, the interval doubles (max 300 s).
 - If `MAX_CONCURRENT_TASKS` are running, 30 s are added (max 180 s).
 - After an error, the interval doubles (max 300 s).
+- *(v3.1)* The sleep is cut short when a player warning is due or a task that waits for an empty server may run, so a warning of one or two minutes is not skipped.
 
 ### Configuration Settings
 
@@ -272,7 +275,9 @@ Internal tasks have IDs starting with `SYSTEM_`. They are not saved in `tasks.js
 
 | File | Description |
 |------|-------------|
-| `services/scheduling/scheduler.py` | `ScheduledTask`, next-run calculation, CRUD, execution, validation |
+| `services/scheduling/scheduled_task.py` | `ScheduledTask`, cycles and actions, next-run calculation |
+| `services/scheduling/scheduler.py` | Loading and saving tasks, collision check, execution, the donation system task |
+| `services/scheduling/task_input.py` | Checking user input for tasks: times, months, weekdays, dates that exist |
 | `services/scheduling/scheduler_service.py` | `SchedulerService`, check loop, batches, missed runs |
 | `services/scheduling/runtime.py` | `SchedulerRuntime`: caches, file tracking, tasks.json lock |
 | `services/scheduling/group_tasks.py` | Executing a task on a Container Group |

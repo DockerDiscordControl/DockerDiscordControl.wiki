@@ -3,7 +3,7 @@
 The Auto-Action System runs container actions automatically. A rule has one of two trigger types:
 
 - **Discord message.** A message in a watched channel matches the rule's keywords or pattern. Typical use: a game's update announcement restarts the game server. This page covers this type.
-- **Container state (watchdog).** A container stops, turns unhealthy, restarts in a loop or stays above a CPU or memory threshold. See [Container Watchdog](Container-Watchdog).
+- **Container state (watchdog).** A container stops, turns unhealthy, restarts in a loop, stays above a CPU or memory threshold, has a newer image in its registry, or is a game server nobody has played on for a while *(v3.1.1)*. See [Container Watchdog](Container-Watchdog).
 
 Rules and global settings are stored in `config/auto_actions.json`. Runtime state (cooldowns and history) is stored in `config/auto_actions_state.json`.
 
@@ -82,6 +82,8 @@ A rule is triggered *now*, so its warning works a little differently from a task
 - **With waiting:** the action runs as soon as every target's player count is 0, at the latest at the end of the wait. If players are still on, the warning comes that many minutes before that latest moment.
 
 The options are checked once for all targets, before any of them is touched. A player count that cannot be read by its set-up counts as empty, which the editor says when you save. The announcement of a waiting rule names the options, for example `⚡ RESTART Icarus · only when nobody plays (at most 120 min) · warning 10 min before`.
+
+A watchdog rule for empty game servers *(v3.1.1)* stops a server that is already empty, so it needs no waiting; it can only stop or notify. See [Container Watchdog](Container-Watchdog#empty-game-servers-v311).
 
 ### Safety Settings
 

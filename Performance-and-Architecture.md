@@ -1,6 +1,6 @@
 # Performance and Architecture
 
-This page documents DDC's architecture and performance characteristics as implemented in v3.1.0.
+This page documents DDC's architecture and performance characteristics as implemented in v3.1.0. Changes on the `develop` branch for v3.1.1 are marked *(v3.1.1)*.
 
 ## Process Model
 
@@ -240,7 +240,7 @@ A multi-stage build on **Alpine 3.24** (digest-pinned):
 
 Environment variables set in the image:
 ```
-DDC_VERSION="3.1.0"
+DDC_VERSION="3.1.0"            # 3.1.1 on the develop branch
 DOCKER_HOST="unix:///run/ddc-proxy/docker.sock"
 PYTHONPATH="/app:/opt/runtime/site-packages"
 PYTHONDONTWRITEBYTECODE=1
@@ -291,6 +291,8 @@ docker stats ddc --no-stream
 ```
 
 The default compose file limits DDC to 2 CPUs, 512 MB memory and 256 processes.
+
+**Log volume** *(v3.1.1)*: a status cycle in which nothing went wrong writes nothing at INFO. The routine lines of each beat ("Loaded server order", "Fast adaptive fetch completed", "Using cached power data", the per-container "Loaded ACTIVE container" lines and the cache clearing) are DEBUG; "[STATUS_LOOP] Cache updated" and "Direct Cog Periodic message update finished" reach INFO only when the beat had errors or messages not found. Every log is bounded: the container log by the compose file (3 x 10 MB), `logs/discord.log` at 6 x 10 MB, `logs/bot_error.log` at 4 x 5 MB.
 
 **Cache performance logs** (automatic, every 50 skipped updates):
 ```

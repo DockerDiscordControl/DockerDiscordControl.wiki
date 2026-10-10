@@ -34,7 +34,7 @@ A **Test Translation** field lets you try the provider with up to 1000 character
 
 ### The API Key
 
-- Order of lookup: the environment variable `TRANSLATION_API_KEY`, then the encrypted key saved in the panel.
+- Order of lookup: the environment variable `TRANSLATION_API_KEY`, then the encrypted key saved in the panel. The variable's name can be changed with `api_key_env` in `channel_translations.json`.
 - The saved key is encrypted with its own key file `config/.translation_key` (mode 600), independent of the panel password.
 - The panel never shows the key again. It only shows whether one is configured and where it comes from.
 
@@ -49,7 +49,7 @@ A pair translates one channel into another.
 | **Target Channel ID** | 17-19 digits, different from the source |
 | **Target Language** | Required (default `DE`) |
 | **Source Language** | *Auto-Detect (Recommended)* by default |
-| **Translate Embed Content** | On by default |
+| **Translate Embed Content** | On by default (titles, descriptions) |
 
 One list of 33 languages is offered for all providers. DDC converts the codes for each provider, for example Chinese for Microsoft, European Portuguese and Norwegian.
 
@@ -57,7 +57,7 @@ One list of 33 languages is offered for all providers. DDC converts the codes fo
 
 ## What Gets Translated
 
-- Messages from people, and **posts from an announcement channel your server follows** (see below).
+- Messages from people, and **posts from an announcement channel your server follows** (see above).
 - **Other bots and ordinary webhooks are ignored**, so two translation bots cannot translate each other in a loop. Direct messages are ignored too.
 - Embed content, if enabled for the pair - for example the embeds of followed posts, or link previews.
 - **Attachments:** images and videos are re-posted as long as they fit the target server's upload limit (25 MB if the limit cannot be read). Larger files, and all other file types, are posted as a `📎` link. A message that has only attachments is forwarded without using the translation API.

@@ -1,6 +1,6 @@
 # Installation Guide
 
-This guide covers installing DockerDiscordControl (DDC) v3.0 on various platforms.
+This guide covers installing DockerDiscordControl (DDC) v3.1 on various platforms. The steps are the same since v3.0.
 
 > **Upgrading from v2.x?** Read [Upgrading](#upgrading) first. Going back to v2.4.1 after
 > the update is not supported - keep a copy of your `config/` folder before you update.
@@ -142,6 +142,10 @@ is what limits what DDC can ask for. See the [Security Guide](Security).
    # View logs - look for "Docker allowlist proxy listening" and
    # "Docker access: through the allowlist proxy"
    docker compose logs -f
+
+   # Health, including whether Docker is reachable (-k for the self-signed
+   # certificate, -L because an HTTPS setup redirects plain HTTP)
+   curl -skL http://localhost:9374/health
    ```
 
 ### Custom Configuration
@@ -191,9 +195,12 @@ docker run -d \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v $(pwd)/config:/app/config \
   -v $(pwd)/logs:/app/logs \
+  --log-opt max-size=10m --log-opt max-file=3 \
   --restart unless-stopped \
   dockerdiscordcontrol
 ```
+
+The two `--log-opt` flags keep the container log at most 3 x 10 MB, as the compose file does. Without them Docker keeps it forever.
 
 Add `-e FLASK_SECRET_KEY=...` only with a fixed value - a new random value on every
 `docker run` would log everybody out at each recreation. Without it, DDC keeps its own key in
@@ -250,7 +257,13 @@ Add `-e FLASK_SECRET_KEY=...` only with a fixed value - a new random value on ev
    Web UI Internal Port (DDC_WEB_PORT): only for host networking
    ```
 
-   Do not add `--user` to "Extra Parameters".
+   The three advanced variables are in the template kept in DDC's repository
+   (`templates/DockerDiscordControl.xml`). The template Community Apps installs may not offer
+   them yet; then add each one yourself with **Add another Path, Port, Variable, Label or
+   Device** (type *Variable*, key `DDC_TLS_MODE` and so on).
+
+   Do not add `--user` to "Extra Parameters". Unraid limits the container log with its own
+   Docker log rotation (Settings, Docker), which is on by default.
 
 4. **Apply Configuration**
    - Click "Apply" to create and start container
@@ -277,6 +290,7 @@ Add `-e FLASK_SECRET_KEY=...` only with a fixed value - a new random value on ev
      -v '/mnt/user/appdata/dockerdiscordcontrol/config':'/app/config':'rw' \
      -v '/mnt/user/appdata/dockerdiscordcontrol/logs':'/app/logs':'rw' \
      -v '/var/run/docker.sock':'/var/run/docker.sock':'rw' \
+     --log-opt max-size=10m --log-opt max-file=3 \
      --restart unless-stopped \
      'dockerdiscordcontrol/dockerdiscordcontrol:latest'
    ```
@@ -394,13 +408,13 @@ variable, the environment wins over the default.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `DDC_LIVE_LOGS_ENABLED` | `true` | Enable live log streaming feature |
-| `DDC_LIVE_LOGS_TAIL_LINES` | `50` | Number of initial log lines to fetch |
-| `DDC_LIVE_LOGS_TIMEOUT` | `120` | Live logs session timeout in seconds |
-| `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | Log refresh interval in seconds |
-| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of log refreshes per session |
-| `DDC_LIVE_LOGS_AUTO_START` | `false` | Auto-start live logs |
-| `DDC_DOCKER_CACHE_DURATION` | `30` | Seconds to cache Docker container status queries |
+| `DDC_LIVE_LOGS_ENABLED` | `true` | The 📋 logs button in a container's info panel (control channels) |
+| `DDC_LIVE_LOGS_TAIL_LINES` | `50` | Log lines the panel fetches (10-200) |
+| `DDC_LIVE_LOGS_TIMEOUT` | `120` | Seconds the panel stays after its last use (30-600); then it is deleted. Takes effect from v3.1.1; before, the panel ignored it |
+| `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | Seconds between live updates (1-30) |
+| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Live updates per ▶️ press (1-100); from v3.1.1 they also end in time for the panel to be deleted |
+| `DDC_LIVE_LOGS_AUTO_START` | `false` | Start live updates as soon as the panel opens |
+| `DDC_DOCKER_CACHE_DURATION` | `30` | Status loop interval in seconds, the beat everything that asks Docker runs on (a channel with a shorter auto-refresh makes it faster) |
 | `DDC_DOCKER_QUERY_COOLDOWN` | `2` | Minimum seconds between Docker API queries |
 | `DDC_DOCKER_MAX_CACHE_AGE` | `300` | Maximum age (seconds) before cached Docker data is considered stale |
 
@@ -469,6 +483,8 @@ docker exec -it -u ddc ddc python3 scripts/disable_2fa.py
 ```
 
 ## Upgrading
+
+**From v3.0 to v3.1** is a plain image update.
 
 **Before upgrading from v2.x to v3.0:** keep a copy of your `config/` folder. Going back to
 v2.4.1 is not supported. If you run behind a reverse proxy, set `DDC_TRUSTED_PROXIES`. If
@@ -541,7 +557,7 @@ docker stop ddc && docker rm ddc
   ls -ln /var/run/docker.sock
 
   # Verify the container sees it
-  docker exec ddc ls -ln /var/run/docker.sock
+  docker exec -u ddc ddc ls -ln /var/run/docker.sock
   ```
   The entrypoint detects the socket's group ID and adds only the proxy user `ddcproxy` to that
   group (for a socket owned by group root, `ddcproxy` joins group root).

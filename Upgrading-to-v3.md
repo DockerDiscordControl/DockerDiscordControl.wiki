@@ -1,6 +1,6 @@
 # Upgrading to v3.0
 
-Read this before you update from v2.x. Most installations need no changes. The items below are the ones that can change what you see.
+Read this before you update from v2.x. From v3.0 to v3.1 is a plain image update; nothing on this page applies to it. Most installations need no changes. The items below are the ones that can change what you see.
 
 **On Unraid, just update.** Settings, containers, channels, tasks, auto-action rules, translation pairs, the mech, the bot token and the password carry over - checked by replaying an update from v2.4.1 on Unraid with the template's own settings (also an old template without `PUID`/`PGID` and with a read-only socket). A running auto-action cooldown and a level-11 mech's power survive the update too. You may have to log in once more: the panel has a login page now; username and password are the same.
 

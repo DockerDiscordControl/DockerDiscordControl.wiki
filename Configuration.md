@@ -13,7 +13,7 @@ DDC is configured in the Web UI. Everything you save there ends up as JSON files
 
 ### Step 1: Access Web UI
 
-1. Navigate to `http://your-server:9374` in your web browser
+1. Navigate to `http://your-server:9374` in your web browser (with `DDC_TLS_MODE=self-signed`: `https://your-server:9374`, and accept the certificate once)
 2. **First-time login** (only while no password is set):
    - Username: `admin`
    - Password: `setup`
@@ -97,36 +97,38 @@ The v2.x setting `docker_socket_path` is no longer used. A non-default value is 
 
 ### Advanced / Performance Tuning Settings
 
-These can be set as environment variables or in the Web UI under **Advanced Settings** (button on the System tab). Panel values are stored in `advanced_settings` inside `config.json`, and a value set in the Web UI takes precedence over the environment variable. Settings marked with a restart icon in the dialog take effect after a restart.
+These can be set as environment variables or in the Web UI under **Advanced Settings** (button on the System tab). Panel values are stored in `advanced_settings` inside `config.json`, and a value set in the Web UI takes precedence over the environment variable. The **Panel** column is the range the dialog accepts; settings marked **restart** carry the restart icon in the dialog and take effect after a restart, the others at once.
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DDC_DOCKER_CACHE_DURATION` | `30` | Container list cache TTL in seconds |
-| `DDC_DOCKER_QUERY_COOLDOWN` | `2` | Minimum seconds between Docker API requests |
-| `DDC_DOCKER_MAX_CACHE_AGE` | `300` | Maximum age for container data before forced update (seconds) |
-| `DDC_ENABLE_BACKGROUND_REFRESH` | `true` | Enable background container status refresh |
-| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | Background refresh interval in seconds |
-| `DDC_BACKGROUND_REFRESH_LIMIT` | `50` | Maximum containers to refresh per cycle |
-| `DDC_BACKGROUND_REFRESH_TIMEOUT` | `30` | Timeout per background refresh cycle (seconds) |
-| `DDC_MAX_CONTAINERS_DISPLAY` | `100` | Maximum containers shown in the UI |
-| `DDC_ENABLE_OPENGSQ` | `true` | Global switch for game-server player-count queries. The per-container "query" checkbox is the real opt-in and defaults to off. |
-| `DDC_SCHEDULER_CHECK_INTERVAL` | `60` | Scheduler check interval in seconds |
-| `DDC_MAX_CONCURRENT_TASKS` | `3` | Maximum concurrent scheduled tasks |
-| `DDC_TASK_BATCH_SIZE` | `5` | Tasks processed per scheduler batch |
-| `DDC_FAST_STATS_TIMEOUT` | `45` | Timeout for fast Docker stats queries (seconds). The dialog suggests 10. |
-| `DDC_SLOW_STATS_TIMEOUT` | `60` | Timeout for slow Docker stats queries (seconds). The dialog suggests 30. |
-| `DDC_CONTAINER_LIST_TIMEOUT` | `30` | Timeout for Docker container list queries (seconds). The dialog suggests 15. |
-| `DDC_LIVE_LOGS_ENABLED` | `true` | Enable/disable live log streaming |
-| `DDC_LIVE_LOGS_TAIL_LINES` | `50` | Initial number of log lines to fetch |
-| `DDC_LIVE_LOGS_TIMEOUT` | `120` | Session timeout in seconds |
-| `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | Refresh interval in seconds |
-| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | Maximum number of refreshes per session |
-| `DDC_LIVE_LOGS_AUTO_START` | `false` | Auto-start logs on container view |
+| Variable | Default | Panel | Description |
+|----------|---------|-------|-------------|
+| `DDC_DOCKER_CACHE_DURATION` | `30` | 10-300, restart | **Status update loop interval (s).** The one beat that fetches container states for the overviews, player counts, join notices and the [watchdog](Container-Watchdog); a channel with a shorter auto-refresh interval makes it faster. The status cache stays valid for 2.5× this value. See [Performance and Architecture](Performance-and-Architecture#one-beat-for-everything-that-asks-docker). |
+| `DDC_DOCKER_QUERY_COOLDOWN` | `2` | 0-60, restart | Minimum seconds between Docker API calls for the same container |
+| `DDC_DOCKER_MAX_CACHE_AGE` | `300` | 1-7200, restart | Maximum age of cached container data before a forced refresh (seconds) |
+| `DDC_ENABLE_BACKGROUND_REFRESH` | `true` | switch, restart | Refresh the web panel's container list in the background |
+| `DDC_BACKGROUND_REFRESH_INTERVAL` | `30` | 30-3600, restart | Seconds between refreshes of the web panel's container list. Since v3.1 only while the panel is used: five minutes after the last page, it stops asking Docker. |
+| `DDC_BACKGROUND_REFRESH_LIMIT` | `50` | 1-1000, restart | Maximum containers per background refresh |
+| `DDC_BACKGROUND_REFRESH_TIMEOUT` | `30` | 5-300, restart | Timeout per background refresh (seconds) |
+| `DDC_MAX_CONTAINERS_DISPLAY` | `100` | 1-500, restart | Maximum containers shown in the Web UI |
+| `DDC_SCHEDULER_CHECK_INTERVAL` | `60` | 1-300, restart | Scheduler check interval in seconds |
+| `DDC_MAX_CONCURRENT_TASKS` | `3` | 1-50, restart | Maximum concurrent scheduled tasks |
+| `DDC_TASK_BATCH_SIZE` | `5` | 1-100, restart | Tasks processed per scheduler batch |
+| `DDC_FAST_STATS_TIMEOUT` | `45` | 1-60 | Timeout for fast Docker stats queries (seconds). The dialog suggests 10. |
+| `DDC_SLOW_STATS_TIMEOUT` | `60` | 1-300 | Timeout for slow Docker stats queries (seconds). The dialog suggests 30. |
+| `DDC_CONTAINER_LIST_TIMEOUT` | `30` | 1-120 | Timeout for Docker container list queries (seconds). The dialog suggests 15. |
+| `DDC_LIVE_LOGS_ENABLED` | `true` | switch | The 📋 button in a container's info panel (control channels), which opens its log lines privately |
+| `DDC_LIVE_LOGS_TAIL_LINES` | `50` | 10-200 | Log lines fetched for the panel. Since v3.1.1 it shows as many of them as fit into up to 4000 characters, with the time as HH:MM:SS in the panel's time zone. |
+| `DDC_LIVE_LOGS_TIMEOUT` | `120` | 30-600 | Seconds the log panel stays after its last use, then it is deleted. *(v3.1.1: until then the setting had no effect.)* |
+| `DDC_LIVE_LOGS_REFRESH_INTERVAL` | `5` | 1-30 | Seconds between live updates (▶️) |
+| `DDC_LIVE_LOGS_MAX_REFRESHES` | `12` | 1-100 | Live updates per ▶️ press. *(v3.1.1)* They also end early enough for the panel to be deleted after its timeout: Discord lets DDC edit and delete a private panel for 15 minutes after a press. |
+| `DDC_LIVE_LOGS_AUTO_START` | `false` | switch | Start the live updates as soon as 📋 opens the panel |
+
+*(v3.1.1)* The log panel also has a 📥 button: it sends the last 5000 lines as a `.log` file, privately to whoever pressed it.
 
 The following are read the same way (config first, then environment) but have no field in the dialog:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `DDC_ENABLE_OPENGSQ` | `true` | Global switch for game-server player-count queries. The per-container **Players** checkbox is the real opt-in and defaults to off. |
 | `DDC_FAST_INFO_TIMEOUT` | `45` | Timeout for fast container info queries (seconds) |
 | `DDC_SLOW_INFO_TIMEOUT` | `60` | Timeout for slow container info queries (seconds) |
 | `DDC_MAX_CACHED_CONTAINERS` | `100` | Maximum containers kept in the status cache |
@@ -167,6 +169,10 @@ config/
 ├── auto_actions.json              # Auto-action rules, watchdog rules, alarm webhook
 ├── auto_actions_state.json        # Auto-action run state
 ├── message_lifetimes.json         # DDC's public notices and when they expire (see Message Lifetimes)
+├── private_panels.json            # Open private panels, so a restart can still delete them (v3.1)
+├── query_support.json             # Which containers answer a player query (v3.1)
+├── image_updates_reported.json    # Newer images already reported by the watchdog
+├── tasks_upgrade_state.json       # One-time pass that paused long-dead tasks after an upgrade
 ├── watchdog_state.json            # Last known container states (survives restarts)
 ├── watchdog_maintenance.json      # Running maintenance pauses
 ├── channel_translations.json      # Channel translation pairs and provider settings
@@ -186,6 +192,8 @@ config/
 │   ├── events.jsonl               # Global append-only event log
 │   ├── config.json                # Progress service config
 │   ├── member_count.json          # Cached status-channel member count
+│   ├── last_seq.txt               # Last event number
+│   ├── release_gifts_checked.json # Releases whose power gift was handled
 │   └── snapshots/{mech_id}.json   # Consolidated state per mech
 ├── mech/                          # Optional own copies of mech files (e.g. decay.json)
 ├── tls/                           # ddc.crt / ddc.key with DDC_TLS_MODE=self-signed
@@ -193,6 +201,8 @@ config/
 ├── info/                          # Created by the Dockerfile, not used by the code
 └── tasks/                         # Created by the Dockerfile, not used by the code
 ```
+
+Files ending in `.lock` (for example `tasks.json.lock`) belong to the file next to them: DDC locks it while writing. Backups leave them out.
 
 ### Legacy Files and Migration
 
@@ -296,7 +306,6 @@ Each channel is stored in `config/channels/{channel_id}.json`:
 
 ```json
 {
-  "channel_id": "123456789012345678",
   "name": "my-status-channel",
   "commands": {
     "serverstatus": true,
@@ -315,7 +324,7 @@ Each channel is stored in `config/channels/{channel_id}.json`:
 ```
 
 **Fields:**
-- `channel_id`: Discord channel ID (17-19 digit number)
+- The file name is the Discord channel ID (17-19 digits). A `channel_id` field in the file is read too, but not needed.
 - `name`: Human-readable channel label
 - `commands`: Which features are allowed in this channel
   - `serverstatus` / `ss`: `/serverstatus` and `/ss` (only honoured in channels **without** `control`)
@@ -469,7 +478,8 @@ Rules live in `auto_actions.json`. A rule has a trigger and an action:
 
 - **Message trigger:** keywords/regex in chosen channels, optional user/webhook filter. A "webhook only" rule must name the webhook's ID under Allowed User IDs.
 - **Container state trigger:** `stopped`, `unhealthy`, `restart_loop` (threshold 2-50 restarts within 1-1440 minutes), `high_cpu` / `high_memory` (10-100 %, held for 1-1440 minutes; CPU measured per core (up to 6400 %) or as a share of the whole host; for memory, 128 MB to 1 TB for containers without a `--memory` limit), and `image_update`. The image check runs every six hours, and an image-update rule can only notify because DDC cannot pull.
-- **Actions:** `NOTIFY`, `START`, `STOP`, `RESTART`, `RECREATE`. Delay 0-3600 s, cooldown 1-10080 minutes (per container or per rule), priority 1-100.
+- *(v3.1.1)* **`no_players`:** a game server nobody plays on for `empty_minutes` (5-1440, default 30). The rule must tick the game servers it watches, and only `STOP` and `NOTIFY` are allowed. A player count that cannot be read counts as empty. See [Container Watchdog](Container-Watchdog).
+- **Actions:** `NOTIFY`, `START`, `STOP`, `RESTART`, `RECREATE`. `RECREATE` is shown as "coming soon" and carries out a restart. Delay 0-3600 s, cooldown 1-10080 minutes (per container or per rule), priority 1-100.
 
 Global settings (defaults): enabled, global cooldown 30 s, protected containers `ddc` and `portainer`.
 
@@ -479,6 +489,19 @@ Global settings (defaults): enabled, global cooldown 30 s, protected containers 
 - Mode `fallback` (default) sends only when Discord did not take the notice. `always` sends in addition to Discord.
 
 **Maintenance:** pauses the watchdog for one container for 1 minute up to 7 days. Events of a paused container reach no rule. Pauses are kept in `watchdog_maintenance.json` and survive a restart. They can be set from the panel and from the Discord admin overview.
+
+### Logs and Their Size
+
+Nothing DDC writes grows without limit:
+
+| Log | Limit |
+|---|---|
+| Container log (`docker logs`, the **Container logs** view) | Docker's rotation: 3 files of 10 MB with `--log-opt max-size=10m --log-opt max-file=3` (set in `docker-compose.yml` and the examples below) |
+| `logs/discord.log` | 6 files of 10 MB |
+| `logs/bot_error.log` | 4 files of 5 MB |
+| `logs/user_actions.log` / `user_actions.json` | rotated at 5 MB / the last 10,000 actions |
+
+The **Debug level** switch on the Logs tab adds DEBUG lines to the container log only; `discord.log` keeps INFO and above. *(v3.1.1)* A status beat without a problem writes nothing at INFO any more: the routine lines (server order, bulk fetch, cache update, message edits) are DEBUG, and the beat's summary reaches INFO when something failed.
 
 ### Two-Factor Authentication
 
@@ -580,6 +603,11 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./config:/app/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 ```
 
 No environment variable is required. The session key is generated in `config/.flask_secret_key`, and the bot token is entered in the Web UI.
@@ -619,6 +647,11 @@ services:
       - TZ=America/New_York
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 ```
 
 The `:ro` on the socket mount protects the socket file, not the Docker API behind it. The protection is the allowlist proxy, which only runs when the container starts without `--user`.
@@ -630,8 +663,9 @@ The `:ro` on the socket mount protects the socket file, not the Docker API behin
 ```
 Repository: dockerdiscordcontrol/dockerdiscordcontrol:latest
 Port: 9374 -> 9374
-Volume: /mnt/user/appdata/ddc/config -> /app/config
-Volume: /var/run/docker.sock -> /var/run/docker.sock (read-only)
+Volume: /mnt/user/appdata/dockerdiscordcontrol/config -> /app/config
+Volume: /mnt/user/appdata/dockerdiscordcontrol/logs -> /app/logs
+Volume: /var/run/docker.sock -> /var/run/docker.sock
 
 Environment Variables:
 PUID: 99
@@ -639,6 +673,8 @@ PGID: 100
 DDC_ADMIN_PASSWORD: [your_password]
 TZ: America/New_York
 ```
+
+The template in the DDC repository (`templates/DockerDiscordControl.xml`) also has fields for `DDC_TLS_MODE`, `DDC_TRUSTED_PROXIES` and `DDC_WEB_PORT`. If the template you installed has none, add them as variables. Unraid rotates the container log itself (Settings → Docker, "Docker LOG rotation").
 
 ## Troubleshooting Configuration
 

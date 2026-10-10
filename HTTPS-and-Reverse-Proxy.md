@@ -2,6 +2,8 @@
 
 Since v3.0, DDC can serve the web panel over HTTPS itself, or work together with a TLS-terminating reverse proxy. Two environment variables control this: `DDC_TLS_MODE` and `DDC_TRUSTED_PROXIES`. HTTPS is optional, but [Two-Factor Authentication](Two-Factor-Authentication) can only be set up over it.
 
+On Unraid, the template kept in DDC's repository offers both variables (advanced view). The template Community Apps installs may not have them yet; then add them yourself as variables.
+
 ## `DDC_TLS_MODE`
 
 | Value | What DDC does |
@@ -39,7 +41,7 @@ In that case the web server fails to start, and DDC exits so the container gets 
   ```
   🔒 HTTPS with a self-signed certificate (new, valid until 2028-12-31). Trust step: compare the browser's SHA-256 fingerprint with AA:BB:...
   ```
-- The container health check uses HTTPS in this mode.
+- The container health check uses HTTPS in this mode. To ask it yourself from the host, follow the redirect and accept the certificate: `curl -skL http://localhost:9374/health`.
 
 DDC does not send an HSTS header in any mode.
 

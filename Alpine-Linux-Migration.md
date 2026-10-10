@@ -51,7 +51,7 @@ Notable exclusions:
 ## Python Environment
 
 ```dockerfile
-ENV DDC_VERSION="3.0.0" \
+ENV DDC_VERSION="3.1.0" \
     DOCKER_HOST="unix:///run/ddc-proxy/docker.sock" \
     PYTHONPATH="/app:/opt/runtime/site-packages" \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -65,7 +65,8 @@ ENV DDC_VERSION="3.0.0" \
 - `PYTHONOPTIMIZE=1`: removes `assert` statements (level 1, not 2)
 - `DOCKER_HOST` points at DDC's Docker allowlist proxy (v3.0), for the app and for
   `docker exec` sessions alike
-- `DDC_VERSION` is the version shown by the startup banner and `/health`
+- `DDC_VERSION` is the version shown by the startup banner, the web panel's footer and `/health`
+  (to a logged-in caller). The released image says `3.1.0`; the `develop` branch is at `3.1.1`
 
 Third-party packages live in `/opt/runtime/site-packages`, copied from the builder stage. No virtualenv wrapper is used at runtime.
 
@@ -140,8 +141,8 @@ and start the proxy as `ddcproxy`; it then drops to the `ddc` user via `su-exec`
 | waitress | 3.0.2 | Production WSGI server |
 | docker | 7.1.0 | Docker Engine SDK |
 | cryptography | >=50.0.0,<52.0.0 | Encryption, self-signed certificate |
-| aiohttp | >=3.12.14,<4.0.0 | Async HTTP |
-| gevent | 25.9.1 | Async container lifecycle |
+| aiohttp | >=3.13.5,<4.0.0 | Async HTTP (the minimum opengsq asks for) |
+| gevent | 25.9.1 | Installed; monkey-patching only with `DDC_ENABLE_GEVENT=1` |
 | Pillow | >=12.1.1,<14.0.0 | Mech animation images |
 | croniter | >=6.0.0,<8.0.0 | Cron schedules for scheduled tasks |
 | psutil | >=7.0.0,<8.0.0 | Memory stats for the performance endpoint |
@@ -157,7 +158,7 @@ Run `docker exec` as the `ddc` user (`-u ddc`) so no root-owned files end up in 
 directories.
 
 ```bash
-# Check Alpine version
+# Check Alpine version (3.24.x)
 docker exec -u ddc ddc cat /etc/alpine-release
 
 # Check Python version

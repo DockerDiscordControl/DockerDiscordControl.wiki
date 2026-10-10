@@ -99,7 +99,7 @@ In the container, `scripts/entrypoint.sh` also starts the Docker allowlist proxy
 
 ## Branch Strategy and Commit Style
 
-Branches: `main` (stable releases) and `develop`. CI runs the tests on every push to `main` and on `roadmap-v3-*` branches.
+Branches: `main` (stable releases only; a push there builds and publishes the image) and `develop` (the working branch since 2026-09-28). CI runs the tests on every push to `main` and `develop` (and to `v2.0` and `roadmap-v3-*`, both from earlier work).
 
 Commits use **emoji prefixes**, not Conventional Commits. Common ones in the history:
 
@@ -110,7 +110,8 @@ Commits use **emoji prefixes**, not Conventional Commits. Common ones in the his
 | `🐛` | Bug fix |
 | `🔒` | Security |
 | `📝` | Docs |
-| `✅` | Tests |
+| `🧪` | Tests |
+| `🔇` | Log volume (lines moved to DEBUG) |
 | `💄` | UI/style |
 | `🔥` | Removal |
 | `🌐` | Translations |
@@ -173,6 +174,8 @@ There is no `tests/fixtures/` and no `tests/e2e/` directory.
 
 ### Running Tests
 
+The suite has about 8,400 tests in 43 groups (measured on `develop`, 2026-10-05).
+
 **Run one group per pytest call.** `tests/unit/services`, `tests/unit/cogs` and `tests/unit/utils` have no `__init__.py` but are named like the real packages. In one shared run they shadow those, and collection aborts (`pytest tests/` gives 18 collection errors and `pytest tests/unit/` gives 79, measured 2026-09-17). The groups are listed in `tests/GROUPS.txt`; a spec test makes sure every test file is in exactly one group.
 
 ```bash
@@ -193,7 +196,7 @@ DDC_TEST_HOST=<ssh host> scripts/ddc_test.sh --all               # every group o
 DDC_TEST_HOST=<ssh host> scripts/ddc_test.sh --each tests        # every file on its own
 ```
 
-`ddc_test.sh` needs `DDC_TEST_HOST` (there is no default) and a pytest bundle on the host (`DDC_TEST_PYTESTLIB`, default `/tmp/pytestlib`). Each run is a throwaway container with memory, PID, CPU and time limits, and with empty `config/` and `logs/`. A lock on the host allows only one run at a time. Other settings: `DDC_TEST_REPO`, `DDC_TEST_IMAGE`, `DDC_TEST_MEMORY`, `DDC_TEST_TIMEOUT`, `DDC_TEST_SSH_OPTS`.
+`ddc_test.sh` needs `DDC_TEST_HOST` (there is no default) and a pytest bundle on the host (`DDC_TEST_PYTESTLIB`, default `/tmp/pytestlib`). Each run is a throwaway container with memory, PID, CPU and time limits, and with empty `config/` and `logs/`. A lock on the host allows only one run at a time. Other settings: `DDC_TEST_REPO`, `DDC_TEST_IMAGE`, `DDC_TEST_MEMORY`, `DDC_TEST_CPUS`, `DDC_TEST_PIDS`, `DDC_TEST_TIMEOUT`, `DDC_TEST_PER_FILE_TIMEOUT`, `DDC_TEST_LOCK_WAIT`, `DDC_TEST_ADDOPTS`, `DDC_TEST_SSH_OPTS`.
 
 The JavaScript tests in `tests/js/` need `node`; without it their wrappers skip.
 
@@ -209,7 +212,7 @@ Six workflows in `.github/workflows/`, all on Python 3.14:
 | `code-quality.yml` | Push/PR on .py and lint config changes | radon complexity and maintainability, xenon, pylint, flake8, mypy, SonarCloud |
 | `performance-tests.yml` | Push/PR on .py and perf changes | Performance benchmarks, comparison, memory profiling |
 | `dependency-checks.yml` | Push/PR on .py/tools changes | Circular import detection, dependency graphs |
-| `docker-publish.yml` | Push to main, `v*` tags, PRs to main, manual | Test gate (all groups), then multi-arch (amd64, arm64) Docker Hub build via Buildx |
+| `docker-publish.yml` | Push to main, `v*` tags, PRs to main, manual | Test gate (all groups), then multi-arch (amd64, arm64) Docker Hub build via Buildx, pushed under `dockerdiscordcontrol/dockerdiscordcontrol` and the three legacy names `-linux`, `-mac`, `-windows` |
 | `dockerhub-readme-sync.yml` | Push to main touching README.md | Syncs README to Docker Hub |
 
 ## Building the Docker Image

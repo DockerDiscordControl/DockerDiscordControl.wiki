@@ -30,7 +30,7 @@ The info display asks Docker Hub, ghcr.io and lscr.io for the image's current di
 
 ## The Player Count
 
-The player count is opt-in per container: tick **Players** in the container table on the **Containers** tab. Host, port, protocol and token are set in the container's info dialog (the Info button in the same row). The global switch is `DDC_ENABLE_OPENGSQ` (Advanced Settings, default on).
+The player count is opt-in per container: tick **Players** in the container table on the **Containers** tab. Host, port, protocol and token are set in the container's info dialog (the Info button in the same row). The global switch is the environment variable `DDC_ENABLE_OPENGSQ` (default on; it has no field in the Advanced Settings dialog).
 
 ### Which Containers Answer
 
@@ -66,6 +66,16 @@ DDC can announce who joins a game server: `👋 Anna joined Valheim (2/10)`.
 - Nobody is announced for being online when the bot starts, and a failed query forgets nothing.
 - A join notice disappears after **30 minutes** and leaves the status overview where it is (see [Message Lifetimes](Configuration#message-lifetimes)). Each notice is also written to the log.
 
+## What the Player Count Drives
+
+Besides the display, the count is used by:
+
+- **Only when nobody plays** for restarts and stops, in [scheduled tasks](Task-System#only-when-nobody-plays) and [auto-action rules](Auto-Action-System#only-when-nobody-plays).
+- **Stopping an empty game server** *(v3.1.1)*: a watchdog rule that stops (or reports) a server nobody has played on for a set number of minutes. See [Container Watchdog](Container-Watchdog#empty-game-servers-v311).
+- **Join notices** (above).
+
+A count whose set-up cannot deliver one counts as empty for both, and the panel says so when you save. They differ for a count that is set up but fails right now: *only when nobody plays* then waits (it counts as occupied), the idle stop counts it as empty.
+
 ## Key Source Files
 
 | File | Description |
@@ -78,4 +88,4 @@ DDC can announce who joins a game server: `👋 Anna joined Valheim (2/10)`.
 | `services/automation/image_updates.py` | Registry check for a newer image |
 
 ---
-*See also: [Configuration](Configuration), [Task System](Task-System) (restart only when nobody plays), [Container Watchdog](Container-Watchdog)*
+*See also: [Configuration](Configuration), [Task System](Task-System) (restart only when nobody plays), [Container Watchdog](Container-Watchdog) (stop an empty game server)*
