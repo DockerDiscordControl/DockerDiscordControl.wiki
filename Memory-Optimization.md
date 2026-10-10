@@ -35,7 +35,7 @@ Build tools (gcc, musl-dev, py3-pip) are not present in the final image. Only th
 Environment variables set in the image:
 
 ```
-DDC_VERSION="3.1.0"            # 3.1.1 on the develop branch
+DDC_VERSION="3.1.1"
 DOCKER_HOST="unix:///run/ddc-proxy/docker.sock"
 PYTHONPATH="/app:/opt/runtime/site-packages"
 PYTHONDONTWRITEBYTECODE=1

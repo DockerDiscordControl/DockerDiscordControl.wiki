@@ -377,13 +377,13 @@ The overview stays where it is while only such notices stand below it. When a pe
 
 Panels only you can see close after at most 10 minutes without use (the container and group admin panel after 5) and are deleted. Panels left open when DDC restarted are deleted at the next start, as long as Discord still allows it (15 minutes). "This interaction failed" on an old panel means it outlived Discord's 15 minutes: open it again.
 
-*(v3.1.1, not yet released)* The live-log panel and a container's info panel follow the same rule. Up to v3.1.0 they could stay behind and had to be dismissed by hand.
+*(v3.1.1)* The live-log panel and a container's info panel follow the same rule. Up to v3.1.0 they could stay behind and had to be dismissed by hand.
 
 ### The live-log panel (📋)
 
 📋 is in a container's info panel (ℹ️) in a control channel. If it answers `❌ Live Logs are currently disabled by the administrator.`, switch on **Enable Live Logs feature** in **Advanced Settings**.
 
-*(v3.1.1, not yet released)* 🔄 refreshes, ▶️ starts live updates, and 📥 sends the last 5000 lines as a `.log` file, only to you. The panel closes after **Message timeout (s)** (30 to 600 s, 120 by default) without use. Live updates end at the latest when one more timeout would no longer fit into Discord's 15 minutes; ▶️ starts them again.
+*(v3.1.1)* 🔄 refreshes, ▶️ starts live updates, and 📥 sends the last 5000 lines as a `.log` file, only to you. The panel closes after **Message timeout (s)** (30 to 600 s, 120 by default) without use. Live updates end at the latest when one more timeout would no longer fit into Discord's 15 minutes; ▶️ starts them again.
 
 ---
 
@@ -437,14 +437,14 @@ The container runs, but the game in it does not answer its player query. Check t
 
 ### "There is no day 31 in February."
 
-*(v3.1.1, not yet released)* The task dropdowns in Discord offer only dates that exist (after the 31st, seven months; 29 February for a one-time task only in leap years), and **Create Task** refuses an impossible date from a panel opened before. 29 February stays possible for a yearly task and runs on the 28th in ordinary years.
+*(v3.1.1)* The task dropdowns in Discord offer only dates that exist (after the 31st, seven months; 29 February for a one-time task only in leap years), and **Create Task** refuses an impossible date from a panel opened before. 29 February stays possible for a yearly task and runs on the 28th in ordinary years.
 
 ### My game server stopped by itself
 
 Two features stop a game server on purpose:
 
 - a scheduled task or an auto-action with **Only when nobody plays** *(v3.1.0)*;
-- *(v3.1.1, not yet released)* a watchdog rule "a game server nobody plays on" (**Auto-Actions**, trigger "Container state"), which stops a server after the set minutes without players.
+- *(v3.1.1)* a watchdog rule "a game server nobody plays on" (**Auto-Actions**, trigger "Container state"), which stops a server after the set minutes without players.
 
 The notice in Discord and the action log name the rule. A player count DDC cannot read counts as **empty**, so a server whose count cannot be read is stopped that many minutes after every start; the rule editor warns about this when you save. See [Container Watchdog](Container-Watchdog) and [Auto-Action System](Auto-Action-System).
 
@@ -517,7 +517,7 @@ The entrypoint creates the `info/`, `tasks/` and `channels/` directories if they
 
 ### Donation key "invalid"
 
-*(v3.1.1, not yet released)* **Validate key** in **Advanced Settings** asks DDC, which checks by the same list as the save. `The key could not be checked. Please try again.` means the panel could not reach DDC (an expired session, the network), not that the key is wrong. A key the save refuses is named in the save message: `The donation key was not accepted and was not saved`. Up to v3.1.0 the button checked its own copy of the key list, which lacked one key: if it says "invalid" for a key you bought, save anyway and read the save message.
+*(v3.1.1)* **Validate key** in **Advanced Settings** asks DDC, which checks by the same list as the save. `The key could not be checked. Please try again.` means the panel could not reach DDC (an expired session, the network), not that the key is wrong. A key the save refuses is named in the save message: `The donation key was not accepted and was not saved`. Up to v3.1.0 the button checked its own copy of the key list, which lacked one key: if it says "invalid" for a key you bought, save anyway and read the save message.
 
 ---
 
@@ -907,7 +907,7 @@ On the **Logs** tab, switch on **Debug Level**. It is stored and applied immedia
 
 DEBUG lines appear in `docker logs` only; `discord.log` keeps INFO and above.
 
-*(v3.1.1, not yet released)* A minute without a problem writes nothing at INFO: the routine lines of the status beat (bulk fetch, server order, cache) are DEBUG, and the beat's summary reaches the normal log only when something failed.
+*(v3.1.1)* A minute without a problem writes nothing at INFO: the routine lines of the status beat (bulk fetch, server order, cache) are DEBUG, and the beat's summary reaches the normal log only when something failed.
 
 ### Filtering Logs
 

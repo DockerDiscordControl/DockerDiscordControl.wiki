@@ -51,7 +51,7 @@ Notable exclusions:
 ## Python Environment
 
 ```dockerfile
-ENV DDC_VERSION="3.1.0" \
+ENV DDC_VERSION="3.1.1" \
     DOCKER_HOST="unix:///run/ddc-proxy/docker.sock" \
     PYTHONPATH="/app:/opt/runtime/site-packages" \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -66,7 +66,7 @@ ENV DDC_VERSION="3.1.0" \
 - `DOCKER_HOST` points at DDC's Docker allowlist proxy (v3.0), for the app and for
   `docker exec` sessions alike
 - `DDC_VERSION` is the version shown by the startup banner, the web panel's footer and `/health`
-  (to a logged-in caller). The released image says `3.1.0`; the `develop` branch is at `3.1.1`
+  (to a logged-in caller). The released image says `3.1.1`
 
 Third-party packages live in `/opt/runtime/site-packages`, copied from the builder stage. No virtualenv wrapper is used at runtime.
 

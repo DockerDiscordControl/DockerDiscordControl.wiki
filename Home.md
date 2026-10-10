@@ -2,11 +2,11 @@
 
 **DockerDiscordControl (DDC)** is a Discord bot and web interface for monitoring and controlling Docker containers directly from Discord. It includes a gamification layer through an evolving "Mech" driven by community donations.
 
-**Current Version:** v3.1.0 | **Homepage:** [ddc.bot](https://ddc.bot)
+**Current Version:** v3.1.1 | **Homepage:** [ddc.bot](https://ddc.bot)
 
 > **New in v3.1.0:** a restart or stop can wait until nobody plays, with a warning to the players first ([Task System](Task-System#only-when-nobody-plays)); every container has an [info display](Info-Display-and-Player-Counts) that says who is playing; player joins can be announced; DDC's notices remove themselves after a set time ([Message Lifetimes](Configuration#message-lifetimes)); and one status beat feeds everything that asks Docker ([Performance](Performance-and-Architecture#one-beat-for-everything-that-asks-docker)). Updating from v3.0 is a plain image update.
 
-> **Coming in v3.1.1** (not released yet): a watchdog rule that stops a game server nobody has played on for a set time ([Container Watchdog](Container-Watchdog)), a reworked live-log panel with the whole log as a file, task dropdowns that offer no impossible date, and a quieter log.
+> **New in v3.1.1:** a watchdog rule that stops a game server nobody has played on for a set time ([Container Watchdog](Container-Watchdog)), an overview that shows a join at once, a reworked live-log panel with the whole log as a file, task dropdowns that offer no impossible date, a quieter log, and an image without known vulnerabilities. Updating from v3.1.0 is a plain image update.
 
 > **Upgrading to v3.0?** Read [Upgrading to v3.0](Upgrading-to-v3) first. On Unraid it is a plain update; in short: reverse proxies need `DDC_TRUSTED_PROXIES`, `docker_socket_path` is no longer used, and a container started with `--user` cannot run the Docker proxy.
 
@@ -84,4 +84,4 @@ Local setup, running the test groups, CI workflows and commit conventions.
 Solutions for common issues including permissions (PUID/PGID), port conflicts, Docker socket access, and configuration persistence on SMB/NFS mounts.
 
 ---
-*Last updated for v3.1.0*
+*Last updated for v3.1.1*

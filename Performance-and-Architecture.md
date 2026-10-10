@@ -1,6 +1,6 @@
 # Performance and Architecture
 
-This page documents DDC's architecture and performance characteristics as implemented in v3.1.0. Changes on the `develop` branch for v3.1.1 are marked *(v3.1.1)*.
+This page documents DDC's architecture and performance characteristics as implemented in v3.1.1. What v3.1.1 changed is marked *(v3.1.1)*.
 
 ## Process Model
 
@@ -240,7 +240,7 @@ A multi-stage build on **Alpine 3.24** (digest-pinned):
 
 Environment variables set in the image:
 ```
-DDC_VERSION="3.1.0"            # 3.1.1 on the develop branch
+DDC_VERSION="3.1.1"
 DOCKER_HOST="unix:///run/ddc-proxy/docker.sock"
 PYTHONPATH="/app:/opt/runtime/site-packages"
 PYTHONDONTWRITEBYTECODE=1

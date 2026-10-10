@@ -1,6 +1,6 @@
 # Security
 
-DDC controls Docker containers, and write access to the Docker API is equivalent to root on the host. This page says what DDC protects since v3.0 (current release v3.1.0), against whom, and what it does not. The authoritative model with the tests behind each claim is `docs/SECURITY.md` in the repository.
+DDC controls Docker containers, and write access to the Docker API is equivalent to root on the host. This page says what DDC protects since v3.0 (current release v3.1.1), against whom, and what it does not. The authoritative model with the tests behind each claim is `docs/SECURITY.md` in the repository.
 
 ## Three doors
 
